@@ -983,7 +983,7 @@ const L_MAX = 50;
 const APP = {
   name:        'Architecture Advisor PT',
   tag:         'AA PT',
-  version:     '1.219.0',
+  version:     '1.220.0',
   author:      'Nuno Dinis Cortiços',
   institution: 'Lisbon School of Architecture, Universidade de Lisboa',
   builtWith:   'Claude Opus 5 (Anthropic)',
@@ -4964,7 +4964,7 @@ function balcOne(G, pl, fl, b) {
   for (let k = lo; k <= fl; k++) if (lv === null || k === lv) levels.push(k);
   if (!levels.length) { res.why = fl < 2 ? 'on one storey a projecting balcony is the eave canopy over its wall' : 'a projecting balcony needs an upper floor';
     return Object.assign(res, { sg, u0, u1, w, eave:fl < 2 }); }
-  let d = Math.round(clamp(b.d, 0.6, 3) * 10) / 10, rectsUV = [], wrap = 0, par = [];
+  let d = Math.round(clamp(b.d, 0.6, b.mode === 'in' ? 6 : 3) * 10) / 10, rectsUV = [], wrap = 0, par = [];   // a recessed arcade may run 6 m deep
   if (b.mode === 'in') {
     /* at least 1.5 m of building kept behind the loggia, all along it */
     let back = Infinity;
@@ -22919,7 +22919,9 @@ function vIcon(key, size) {
   if (!T) return '';
   const m = T.model.gableFront ? vGableTurn(T.model) : T.model, L = m.L, Dd = m.D, fl = m.fl, fh = m.fh, H = fl * fh;
   const rp = typeof m.render === 'function' ? m.render({ nuts:'' }) : m.render, pr = parseRenderPrompt(rp.en);
-  const wcAll = m.paint || (pr.wall ? pr.wall.c : '#E8E4DC'), wc = wcAll, rc = pr.roof ? pr.roof.c : '#A45E41', dc = pr.door ? pr.door.c : '#5A4632';
+  /* a colour the render does not name is the material's own, the same the 3D model gives it */
+  const matW = (() => { try { return (VM_WALL[vmWallOf(T)] || {}).c; } catch (e) { return null; } })(), matR = (() => { try { return (VM_ROOFMAT[vmRoofMatOf(T)] || {}).c; } catch (e) { return null; } })();
+  const wcAll = m.paint || (pr.wall ? pr.wall.c : matW || '#E8E4DC'), wc = wcAll, rc = pr.roof ? pr.roof.c : matR || '#A45E41', dc = pr.door ? pr.door.c : '#5A4632';
   const wk = pr.wall ? pr.wall.key : 'plaster', rk = pr.roof ? pr.roof.key : 'tile';
   const R = m.roof, zones = R.zones && R.zones.length ? R.zones : [{ f0:0, f1:1, n:R.n, th:R.th, par:R.par }];
   const rz = m.raise ? +m.raise.h || 0 : 0, rkind = m.raise ? m.raise.kind : null;
@@ -25144,6 +25146,7 @@ const VM_VAR = {
 const VM_FACES = ['S', 'E', 'N', 'W'];
 const vmClone = o => JSON.parse(JSON.stringify(o));
 /* a body may carry its own wall colour (a pigmented render) and thickness (a wall the study measured) over its material's */
+const vmRoofC = v => (v.roof && v.roof.c) || (VM_ROOFMAT[v.roof.mat] || VM_ROOFMAT.tile).c;
 const vmWallC = v => v.wall.c || (VM_WALL[v.wall.mat] || VM_WALL.whitewash).c, vmWallT = v => +v.wall.t || (VM_WALL[v.wall.mat] || VM_WALL.whitewash).t;
 
 /* ---------------------------------------------------------------- the model */
@@ -25205,6 +25208,13 @@ function vmFromType(k) {
     wall:{ mat:wm, barra:wm === 'whitewash' && south ? '#3F6FA8' : null, cunhais:wm === 'whitewash', frames:wm === 'whitewash' ? (south ? 'cor' : 'cal') : 'cantaria', buttress:0 },
     open:vmOpenOf(m, m.L, m.D) });
   if (m.raise && m.raise.kind === 'piers') base.piers = true;
+  /* the 3D body receives the archetype as its icon draws it: the wall's paint, the roof's covering colour, the door's and the frames' colours */
+  { const rp = typeof m.render === 'function' ? m.render({ nuts:'' }) : m.render, pr = rp && rp.en ? parseRenderPrompt(rp.en) : {};
+    const wcol = m.paint || (pr.wall && pr.wall.c); if (wcol) base.wall.c = wcol;
+    if (pr.roof && pr.roof.c) base.roof.c = pr.roof.c;
+    if (pr.door && pr.door.c) base.wall.doorC = pr.door.c;
+    if (m.frames) { base.wall.frameC = m.frames; if (!base.wall.frames) base.wall.frames = 'cor'; }
+    if (m.paint) base.wall.chimC = '#ECE8E0'; }
   const vm = { v:1, type:k, vols:[base], els:[], court:{ on:false, x:0, y:-6, L:16, D:12, h:2, gate:{ face:'S', pos:0.5, w:3 } }, row:{ n:1 } };
   /* roof parts of the model as separate bodies: a tiled part beside a flat açoteia */
   if (z) {
@@ -25216,7 +25226,7 @@ function vmFromType(k) {
       return v; });
   }
   if (m.balc && m.fl >= 2) vm.els.push({ t:'varanda', vol:0, face:'S', kind:'corrida', pos:m.balcAt === undefined ? 0.5 : m.balcAt, w:Math.min(m.balc, m.L - 2), floor:Math.max(1, (m.balcLv || 2) - 1) }, { t:'stair', vol:0, face:'S', along:'par', pos:0.12, w:1.1, landing:true, porch:false });
-  if (m.loggia) vm.els.push({ t:'varanda', vol:0, face:'S', kind:'reentrante', pos:0.5, w:m.loggia.w, floor:(m.loggia.lv || 1) - 1 });
+  if (m.loggia) vm.els.push({ t:'varanda', vol:0, face:'S', kind:'reentrante', pos:m.loggia.at === undefined ? 0.5 : m.loggia.at, w:m.loggia.w, d:m.loggia.d, floor:(m.loggia.lv || 1) - 1 });
   if (m.roof.latada) vm.els.push({ t:'latada', vol:0, face:'S', pos:0.5, w:Math.min(8, m.L - 1), d:3 });
   else if (m.roof.porch) vm.els.push({ t:'alpendre', vol:0, face:'S', pos:0.5, w:Math.min(8, m.L - 1), d:2.2 });
   if (m.icon === 'windmill') { base.kind = 'round'; base.L = base.D = Math.max(m.L, m.D); base.roof.type = 'cone'; base.roof.th = 40; base.roof.mat = rm === 'thatch' ? 'thatch' : 'timber'; }
@@ -25632,7 +25642,7 @@ function vmRoofArea(v) {
 function vmOpenArea(v, f) { return (v.open[f] || []).filter(o => o.fl < v.fl).reduce((a, o) => a + o.w * o.h, 0); }
 /** The model's numbers, body by body and in all. */
 /** A recessed varanda's depth into its body, m: what the student set, 1.5 m by default (the loggia the study tabs carry). */
-const vmRecD = E => clamp(+E.d || 1.5, 0.6, 4);
+const vmRecD = E => clamp(+E.d || 1.5, 0.6, 6);
 /** A varanda's depth out from the wall (in, for a recessed one): the student's own, or its kind's. */
 const vmVarD = E => E.kind === 'reentrante' ? vmRecD(E) : clamp(+E.d || (E.kind === 'sacada' ? 0.5 : 1.1), 0.3, 3);
 /** A window's sill over its floor: the student's own, dragged on the elevation, or 0.90 m; a door stands on the floor. */
@@ -25742,7 +25752,7 @@ function vmVolFaces(v, opts) {
   /* a thin face (barra, quoin, frame, opening) belongs to the wall it is laid on: it is drawn with that wall, never before it */
   let host = null;
   const F = [], push = (P, fill, o) => F.push(Object.assign({ P, fill, n:vmNorm(P) }, o || {}, o && o.thin && host ? { host } : {}));
-  const wc = vmWallC(v), z0 = v.raise || 0, H = z0 + vmH(v), r = v.roof, rc = (VM_ROOFMAT[r.mat] || VM_ROOFMAT.tile).c;
+  const wc = vmWallC(v), z0 = v.raise || 0, H = z0 + vmH(v), r = v.roof, rc = vmRoofC(v);
   const th = (r.th || 0) * Math.PI / 180, e = r.type === 'flat' ? 0 : r.bei || 0, alongX = r.ridge === 'x' || (r.ridge !== 'y' && v.L >= v.D);
   const x0 = v.x - v.L / 2, x1 = v.x + v.L / 2, y0 = v.y - v.D / 2, y1 = v.y + v.D / 2;
   const lime = v.wall.mat === 'whitewash';
@@ -25798,8 +25808,8 @@ function vmVolFaces(v, opts) {
         const cu = (f === 'N' || f === 'W' ? 1 - o.pos : o.pos) * len, z = z0 + o.fl * v.fh + vmSillOf(o), zz = Math.min(z + o.h, z0 + (o.fl + 1) * v.fh - 0.1);
         const fr = v.wall.frames ? 0.13 : 0;
         if (fr) push([at(cu - o.w / 2 - fr, z - (o.t !== 'w' ? 0 : fr), 0.03), at(cu + o.w / 2 + fr, z - (o.t !== 'w' ? 0 : fr), 0.03), at(cu + o.w / 2 + fr, zz + fr, 0.03), at(cu - o.w / 2 - fr, zz + fr, 0.03)],
-          v.wall.frames === 'cantaria' ? '#CFC6B4' : v.wall.frames === 'cor' ? (v.wall.barra || '#3F6FA8') : vmShade(wc, lime ? 0.84 : 1.2), { thin:true });
-        push([at(cu - o.w / 2, z, 0.04), at(cu + o.w / 2, z, 0.04), at(cu + o.w / 2, zz, 0.04), at(cu - o.w / 2, zz, 0.04)], o.t === 'd' ? '#5A4632' : (v.slits ? '#2E2A26' : '#3E4C57'), { thin:true, open:o.t });
+          v.wall.frameC ? v.wall.frameC : v.wall.frames === 'cantaria' ? '#CFC6B4' : v.wall.frames === 'cor' ? (v.wall.barra || '#3F6FA8') : vmShade(wc, lime ? 0.84 : 1.2), { thin:true });
+        push([at(cu - o.w / 2, z, 0.04), at(cu + o.w / 2, z, 0.04), at(cu + o.w / 2, zz, 0.04), at(cu - o.w / 2, zz, 0.04)], o.t === 'd' ? (v.wall.doorC || '#5A4632') : (v.slits ? '#2E2A26' : '#3E4C57'), { thin:true, open:o.t });
         /* a varandim: glass from the floor, its railing a hand before it */
         if (o.t === 'v') { push([at(cu - o.w / 2 - 0.05, z + 0.9, 0.16), at(cu + o.w / 2 + 0.05, z + 0.9, 0.16), at(cu + o.w / 2 + 0.05, z + 0.97, 0.16), at(cu - o.w / 2 - 0.05, z + 0.97, 0.16)], '#2F3236', { thin:true, rail:true });
           for (let s = 0; s <= 6; s++) { const uu = cu - o.w / 2 + s * o.w / 6; push([at(uu - 0.015, z, 0.15), at(uu + 0.015, z, 0.15), at(uu + 0.015, z + 0.9, 0.15), at(uu - 0.015, z + 0.9, 0.15)], '#3A3D42', { thin:true, rail:true }); } }
@@ -25985,15 +25995,15 @@ function vmElFaces(vm, vs) {
         return; }
       if (k === 'gran') { const sc = '#A39C8F'; box(cx, cy, zb, 0.7, 0.7, h, sc, o); box(cx - 0.12, cy - 0.12, zb + h, 0.94, 0.94, 0.1, '#7E786D', o);
         box(cx + 0.2, cy + 0.2, zb + h + 0.1, 0.3, 0.3, 0.18, sc, o); box(cx - 0.08, cy - 0.08, zb + h + 0.28, 0.86, 0.86, 0.08, '#7E786D', o); return; }
-      if (k === 'sal') { const w = 0.6, rc = (VM_ROOFMAT[v.roof.mat] || VM_ROOFMAT.tile).c; box(cx, cy, zb, w, w, h, wc, o);
+      if (k === 'sal') { const w = 0.6, rc = vmRoofC(v); box(cx, cy, zb, w, w, h, v.wall.chimC || wc, o);
         const zt = zb + h, ap = zt + 0.35; push([[cx - 0.1, cy - 0.1, zt], [cx + w + 0.1, cy - 0.1, zt], [cx + w + 0.1, cy + w / 2, ap], [cx - 0.1, cy + w / 2, ap]], rc, o);
         push([[cx + w + 0.1, cy + w + 0.1, zt], [cx - 0.1, cy + w + 0.1, zt], [cx - 0.1, cy + w / 2, ap], [cx + w + 0.1, cy + w / 2, ap]], vmShade(rc, 0.75), o); return; }
       const w = k === 'mad' ? 0.45 : k === 'az' ? 0.8 : k === 'ale' ? 1.2 : k === 'esp' ? 1.8 : 0.6, d = k === 'az' ? 0.5 : k === 'ale' ? 0.7 : k === 'esp' ? 1.0 : w, hh = k === 'mad' ? h + 0.4 : h;
-      box(cx, cy, zb, w, d, hh, wc, o);
+      box(cx, cy, zb, w, d, hh, v.wall.chimC || wc, o);
       if (k === 'alg') { for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) push([[cx + 0.1 + j * 0.25, cy - 0.01, zb + hh - 0.85 + i * 0.25], [cx + 0.25 + j * 0.25, cy - 0.01, zb + hh - 0.85 + i * 0.25], [cx + 0.25 + j * 0.25, cy - 0.01, zb + hh - 0.7 + i * 0.25], [cx + 0.1 + j * 0.25, cy - 0.01, zb + hh - 0.7 + i * 0.25]], '#3E4C57', o);
         const ap = [cx + w / 2, cy + d / 2, zb + hh + 0.55]; push([[cx, cy, zb + hh], [cx + w, cy, zb + hh], ap], vmShade(wc, 0.95), o); push([[cx + w, cy, zb + hh], [cx + w, cy + d, zb + hh], ap], vmShade(wc, 0.8), o); }
       else if (k === 'az') { push([[cx, cy, zb + hh], [cx + w, cy, zb + hh], [cx + w / 2, cy, zb + hh + 0.45]], vmShade(wc, 0.98), o); push([[cx + w, cy, zb + hh], [cx + w, cy + d, zb + hh], [cx + w / 2, cy + d, zb + hh + 0.45], [cx + w / 2, cy, zb + hh + 0.45]], vmShade(wc, 0.8), o); }
-      else box(cx - 0.06, cy - 0.06, zb + hh, w + 0.12, d + 0.12, 0.08, vmShade(wc, 0.9), o);
+      else box(cx - 0.06, cy - 0.06, zb + hh, w + 0.12, d + 0.12, 0.08, vmShade(v.wall.chimC || wc, 0.9), o);
       return;
     }
     if (E.t === 'stair') {
@@ -26017,7 +26027,7 @@ function vmElFaces(vm, vs) {
       }
       if (E.landing) { const [px, py] = at(u0, 0); if (f === 'S') box(px, py - w, top - 0.18, 1.2, w, 0.18, stone, o); else if (f === 'E') box(px, py, top - 0.18, w, 1.2, 0.18, stone, o); else if (f === 'N') box(px, py, top - 0.18, 1.2, w, 0.18, stone, o); else box(px - w, py, top - 0.18, w, 1.2, 0.18, stone, o);
         if (E.porch && f === 'S') { [[px, py - w], [px + 1.1, py - w]].forEach(q => box(q[0], q[1], top, 0.1, 0.1, 2.0, '#6E4B2E', o));
-          push([[px - 0.1, py - w - 0.2, top + 2.0], [px + 1.3, py - w - 0.2, top + 2.0], [px + 1.3, py, top + 2.4], [px - 0.1, py, top + 2.4]], (VM_ROOFMAT[v.roof.mat] || VM_ROOFMAT.tile).c, o); } }
+          push([[px - 0.1, py - w - 0.2, top + 2.0], [px + 1.3, py - w - 0.2, top + 2.0], [px + 1.3, py, top + 2.4], [px - 0.1, py, top + 2.4]], vmRoofC(v), o); } }
       return;
     }
     if (E.t === 'deck') {
@@ -26051,7 +26061,7 @@ function vmElFaces(vm, vs) {
       if (E.roof) { const rr = v.roof, tht = (rr.th || 0) * Math.PI / 180, alongX = rr.ridge === 'x' || (rr.ridge !== 'y' && v.L >= v.D), under = rr.type !== 'flat' && !(rr.type === 'gable' && (across ? !alongX : alongX));
         const d = E.d || 1.2, eaveS = under ? (rr.bei || 0) * Math.tan(tht) : 0, eOver = eaveS > 0 ? Math.min(rr.bei || 0, d - 0.3) : 0, run = d + 0.2 - eOver, zTop = Math.max(H - eaveS - 0.05, z + 2.2), zOut = clamp(zTop - run * Math.tan(15 * Math.PI / 180), Math.min(zTop, z + 2.1), zTop), zPost = zOut + (zTop - zOut) * 0.2 / run;
         const a = E.a || 0, w = E.w || 3; [a + 0.05, a + w - 0.2].forEach(u => { const q = at(u, d); box(q[0] - (f === 'E' ? 0.15 : 0), q[1] - (f === 'N' ? 0.15 : 0), z, 0.15, 0.15, zPost - z, wood, o); });
-        push([[...at(a - 0.2, d + 0.2), zOut], [...at(a + w + 0.2, d + 0.2), zOut], [...at(a + w + 0.2, eOver), zTop], [...at(a - 0.2, eOver), zTop]], (VM_ROOFMAT[v.roof.mat] || VM_ROOFMAT.tile).c, o); }
+        push([[...at(a - 0.2, d + 0.2), zOut], [...at(a + w + 0.2, d + 0.2), zOut], [...at(a + w + 0.2, eOver), zTop], [...at(a - 0.2, eOver), zTop]], vmRoofC(v), o); }
       return;
     }
     if (E.t === 'varanda') {
@@ -26067,7 +26077,7 @@ function vmElFaces(vm, vs) {
       quad(u0, u0 + w, dd, z, z + 0.95, 'rgba(110,80,50,.45)');
       for (let t = 0; t <= w + 1e-6; t += Math.max(0.12, w / 18)) quad(u0 + t, u0 + t + 0.04, dd + 0.005, z, z + 0.95, '#5E4126');
       if (E.kind === 'corrida') { [u0, u0 + w - 0.12].forEach(cx => bx(cx, cx + 0.12, dd - 0.12, dd, z, v.fh - 0.1, wood));
-        push([[...at(u0 - 0.2, dd + 0.3), z + v.fh - 0.1], [...at(u0 + w + 0.2, dd + 0.3), z + v.fh - 0.1], [...at(u0 + w + 0.2, 0), z + v.fh + 0.25], [...at(u0 - 0.2, 0), z + v.fh + 0.25]], (VM_ROOFMAT[v.roof.mat] || VM_ROOFMAT.tile).c, o); }
+        push([[...at(u0 - 0.2, dd + 0.3), z + v.fh - 0.1], [...at(u0 + w + 0.2, dd + 0.3), z + v.fh - 0.1], [...at(u0 + w + 0.2, 0), z + v.fh + 0.25], [...at(u0 - 0.2, 0), z + v.fh + 0.25]], vmRoofC(v), o); }
       return;
     }
     if (E.t === 'oven') {
@@ -26087,7 +26097,7 @@ function vmElFaces(vm, vs) {
         const zTop = H - eaveS - 0.05, floor = z0 > 0.15 ? z0 : 0, zOut = clamp(zTop - run * Math.tan(15 * Math.PI / 180), Math.min(zTop, floor + 2.1), zTop);
         const zPost = zOut + (zTop - zOut) * 0.2 / run, wood = '#8A6240';
         [u0 + 0.1, u0 + w - 0.25].forEach(cx => bx(cx, cx + 0.15, d - 0.15, d, 0, zPost, '#E9E4D8'));
-        push([[...at(u0 - 0.2, d + 0.2), zOut], [...at(u0 + w + 0.2, d + 0.2), zOut], [...at(u0 + w + 0.2, eOver), zTop], [...at(u0 - 0.2, eOver), zTop]], (VM_ROOFMAT[v.roof.mat] || VM_ROOFMAT.tile).c, o);
+        push([[...at(u0 - 0.2, d + 0.2), zOut], [...at(u0 + w + 0.2, d + 0.2), zOut], [...at(u0 + w + 0.2, eOver), zTop], [...at(u0 - 0.2, eOver), zTop]], vmRoofC(v), o);
         /* over a raised floor, a timber deck from the door to the posts, railed, with a side stair down */
         if (floor > 0.15 && E.deck !== false) {
           bx(u0, u0 + w, 0, d, floor - 0.12, 0.12, wood);
@@ -26115,7 +26125,7 @@ function vmElFaces(vm, vs) {
       [u0 + 0.1, u0 + w - 0.25].forEach(cx => bx(cx, cx + 0.15, d - 0.15, d, 0, z, '#6E4B2E'));
       if (E.t === 'latada') { for (let t = 0; t <= w + 1e-6; t += 0.6) push([[...at(u0 + t, d), z], [...at(u0 + t + 0.06, d), z], [...at(u0 + t + 0.06, 0), z], [...at(u0 + t, 0), z]], '#6E4B2E', o);
         push([[...at(u0, d), z + 0.08], [...at(u0 + w, d), z + 0.08], [...at(u0 + w, 0), z + 0.08], [...at(u0, 0), z + 0.08]], 'rgba(110,150,70,.55)', o); }
-      else push([[...at(u0 - 0.2, d + 0.2), z], [...at(u0 + w + 0.2, d + 0.2), z], [...at(u0 + w + 0.2, 0), z + 0.45], [...at(u0 - 0.2, 0), z + 0.45]], (VM_ROOFMAT[v.roof.mat] || VM_ROOFMAT.tile).c, o);
+      else push([[...at(u0 - 0.2, d + 0.2), z], [...at(u0 + w + 0.2, d + 0.2), z], [...at(u0 + w + 0.2, 0), z + 0.45], [...at(u0 - 0.2, 0), z + 0.45]], vmRoofC(v), o);
     }
   }));
   return F;
@@ -26512,7 +26522,7 @@ function vmElevSVG(vm, face, w, opts) {
   o.push('<line x1="0" y1="' + P(0, 0)[1] + '" x2="' + w + '" y2="' + P(0, 0)[1] + '" stroke="#3A3530" stroke-width="1.5"/>');
   vs.slice().sort((a, b) => depth(b) - depth(a)).forEach(v => {
     const c = u(v), hw = half(v), z0 = v.raise || 0, H = z0 + vmH(v), r = v.roof, th = (r.th || 0) * Math.PI / 180, e = r.type === 'flat' ? 0 : r.bei || 0;
-    const wc = vmWallC(v), rc = (VM_ROOFMAT[r.mat] || VM_ROOFMAT.tile).c;
+    const wc = vmWallC(v), rc = vmRoofC(v);
     const poly = (pts, f, st) => o.push('<polygon points="' + pts.map(p => P(p[0], p[1]).join(',')).join(' ') + '" fill="' + f + '" stroke="' + (st || '#3A3530') + '" stroke-width="1"/>');
     poly([[c - hw, z0], [c + hw, z0], [c + hw, H], [c - hw, H]], wc);
     if (v.wall.barra && v.wall.mat === 'whitewash') poly([[c - hw, z0], [c + hw, z0], [c + hw, z0 + 0.45], [c - hw, z0 + 0.45]], v.wall.barra, 'none');
@@ -27298,7 +27308,7 @@ function buildModeller(host) {
       ed.appendChild(el('h4', { text:VMT('Roof', 'Cobertura') }));
       const r2 = ed.appendChild(el('div', { class:'vmrow' }));
       r2.appendChild(vmSel(VMT('Form', 'Forma'), Object.keys(VM_ROOFS).map(k => [k, VL(VM_ROOFS[k])]), () => v.roof.type, x => { v.roof.type = x; if (x === 'flat') v.roof.mat = 'lime'; if (x === 'dome' && v.roof.mat === 'tile') v.roof.mat = 'earth'; }, true));
-      r2.appendChild(vmSel(VMT('Covering', 'Revestimento'), Object.keys(VM_ROOFMAT).map(k => [k, VL(VM_ROOFMAT[k])]), () => v.roof.mat, x => { v.roof.mat = x; const m = VM_ROOFMAT[x]; if (m && m.minTh && v.roof.type !== 'flat' && (v.roof.th || 0) < m.minTh) v.roof.th = m.minTh; }, true));
+      r2.appendChild(vmSel(VMT('Covering', 'Revestimento'), Object.keys(VM_ROOFMAT).map(k => [k, VL(VM_ROOFMAT[k])]), () => v.roof.mat, x => { v.roof.mat = x; delete v.roof.c; const m = VM_ROOFMAT[x]; if (m && m.minTh && v.roof.type !== 'flat' && (v.roof.th || 0) < m.minTh) v.roof.th = m.minTh; }, true));
       if (['flat', 'dome'].indexOf(v.roof.type) < 0) r2.appendChild(vmNum(VMT('Pitch (°)', 'Inclinação (°)'), () => v.roof.th, x => { v.roof.th = x; }, 3, 70, 1));
       if (['flat', 'dome', 'ground'].indexOf(v.roof.type) < 0) r2.appendChild(vmNum(VMT('Eave (m)', 'Beiral (m)'), () => v.roof.bei, x => { v.roof.bei = x; }, 0, 1.5, 0.05));
       if (v.roof.type === 'gable' || v.roof.type === 'ground') r2.appendChild(vmSel(VMT('Ridge', 'Cumeeira'), [['auto', VMT('along the long side', 'pelo lado maior')], ['x', VMT('east–west', 'nascente–poente')], ['y', VMT('north–south', 'norte–sul')]], () => v.roof.ridge || 'auto', x => { v.roof.ridge = x; }));
@@ -27307,7 +27317,7 @@ function buildModeller(host) {
       if (['flat', 'dome', 'cone'].indexOf(v.roof.type) < 0) r2.appendChild(vmSel(VMT('Beirado', 'Beirado'), [['1', VMT('single', 'simples')], ['2', VMT('double', 'duplo')], ['0', VMT('none', 'sem')]], () => v.roof.beirado == null ? 1 : v.roof.beirado, x => { v.roof.beirado = +x; }));
       ed.appendChild(el('h4', { text:VMT('Walls', 'Paredes') }));
       const r3 = ed.appendChild(el('div', { class:'vmrow' }));
-      r3.appendChild(vmSel(VMT('Material', 'Material'), Object.keys(VM_WALL).map(k => [k, VL(VM_WALL[k])]), () => v.wall.mat, x => { v.wall.mat = x; delete v.wall.c; delete v.wall.t; }));
+      r3.appendChild(vmSel(VMT('Material', 'Material'), Object.keys(VM_WALL).map(k => [k, VL(VM_WALL[k])]), () => v.wall.mat, x => { v.wall.mat = x; delete v.wall.c; delete v.wall.t; delete v.wall.chimC; }));
       r3.appendChild(vmSel(VMT('Barra', 'Barra'), [['', VMT('none', 'sem')], ['#3F6FA8', VMT('blue', 'azul')], ['#C9A040', VMT('ochre', 'ocre')], ['#8E3B2E', VMT('ox-blood', 'sangue de boi')], ['#4F7A4A', VMT('green', 'verde')], ['#6B6B6B', VMT('grey', 'cinzenta')]], () => v.wall.barra || '', x => { v.wall.barra = x || null; }));
       r3.appendChild(vmSel(VMT('Frames of the openings', 'Molduras dos vãos'), [['', VMT('none', 'sem')], ['cal', VMT('lime band', 'faixa caiada')], ['cantaria', VMT('cut stone', 'cantaria')], ['cor', VMT('coloured', 'pintadas')]], () => v.wall.frames || '', x => { v.wall.frames = x || null; }));
       r3.appendChild(vmSel(VMT('Buttresses (both long sides)', 'Contrafortes (nos dois lados maiores)'), [['none', VMT('none', 'nenhum')], ['corners', VMT('at the corners', 'nos cunhais')], ['half', VMT('corners + half', 'cunhais + a meio')], ['thirds', VMT('corners + thirds', 'cunhais + terços')], ['quarters', VMT('corners + quarters', 'cunhais + quartos')]], () => vmButtMode(v), x => { v.wall.butt = x; v.wall.buttress = x === 'none' ? 0 : 1; }));
