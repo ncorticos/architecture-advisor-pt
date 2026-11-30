@@ -983,7 +983,7 @@ const L_MAX = 50;
 const APP = {
   name:        'Architecture Advisor PT',
   tag:         'AA PT',
-  version:     '1.220.0',
+  version:     '1.221.0',
   author:      'Nuno Dinis Cortiços',
   institution: 'Lisbon School of Architecture, Universidade de Lisboa',
   builtWith:   'Claude Opus 5 (Anthropic)',
@@ -34668,6 +34668,320 @@ PT_HINT['roof-solar-mount'] = '<b>Onde e como ficam os colectores.</b> Cada camp
   try { saved = localStorage.getItem(LS_LANG); } catch (e) {}
   if (!saved && /^pt\b/i.test(navigator.language || '')) saved = 'pt';
   setLanguage(saved || 'en');
+})();
+</script>
+<script id="aaHelpScript">
+/* the guide: what the application does and where its controls are. Names in «» are the buttons and labels as the page shows them —
+   they are looked up in the current language, so the guide always names a control the way the student sees it. */
+/* the names of controls that the page translates by its own routes, not by the general dictionary */
+const HELP_LAB = {
+  'New construction':'Construção nova', 'Major renovation':'Grande intervenção', 'Olgyay — bioclimatic':'Olgyay — bioclimática', 'Popular models':'Modelos populares',
+  'Work through the design':'Percorrer o projecto', 'Change the site':'Mudar de local',
+  'Study this model':'Estudar este modelo', 'Apply the whole model':'Aplicar o modelo inteiro', 'Apply the model to this tab':'Aplicar o modelo a este separador',
+  '+ Balcony':'+ Varanda', '+ stair':'+ escada', '+ porch':'+ alpendre', '+ varanda':'+ varanda', '+ recessed varanda':'+ varanda reentrante',
+  'Snap to the optimum':'Acertar pelo óptimo', 'Bodies':'Corpos', '+ long body':'+ corpo comprido', '+ annex at 90°, west gable':'+ anexo a 90°, empena poente',
+  '+ round body':'+ corpo redondo', '+ tower':'+ torre', 'Start again from the archetype':'Recomeçar do arquétipo',
+  '⟳ Rotate 90°':'⟳ Rodar 90°', '+ Long side':'+ Lado maior', '+ Short side':'+ Lado menor', '+ chimney':'+ chaminé',
+  '↖ Select / move':'↖ Seleccionar / mover', 'Clear':'Limpar', '+ source':'+ fonte', 'Report ▾':'Relatório ▾'
+};
+const HELP_KB = [
+  { id:'start', tabs:'setup', go:'',
+    kw:'start begin new study place region coordinates altitude setup open first começar iniciar novo estudo local região coordenadas altitude primeiro',
+    t:{ en:'Start a study', pt:'Começar um estudo' },
+    s:{ en:['Name the place and pick its region; the coordinates and altitude fill in — correct them for your plot, or click the site map to place it.',
+            'Choose the building use and the type of intervention («New construction» or «Major renovation»).',
+            'Choose the study approach: «Olgyay — bioclimatic» (the form follows the climate) or «Popular models» (you start from the house built at this place).',
+            'Press «Work through the design».'],
+        pt:['Escreva o lugar e escolha a região; as coordenadas e a altitude preenchem-se — corrija-as para o seu terreno ou clique no mapa para o colocar.',
+            'Escolha o uso do edifício e o tipo de intervenção («New construction» ou «Major renovation»).',
+            'Escolha a abordagem do estudo: «Olgyay — bioclimatic» (a forma segue o clima) ou «Popular models» (parte da casa que se construía neste lugar).',
+            'Carregue em «Work through the design».'] } },
+  { id:'approach', tabs:'setup archetype', go:'',
+    kw:'olgyay popular models approach method difference archetype vernacular abordagem método modelos populares arquétipo diferença',
+    t:{ en:'Olgyay or popular models?', pt:'Olgyay ou modelos populares?' },
+    s:{ en:['«Olgyay — bioclimatic» reads the climate and derives a form from it; you then test your plan against that optimum.',
+            '«Popular models» starts from the house the local builders made at this place — you study it, redraw it and compare it with the climate.',
+            'To change the approach go back with «Change the site» and choose again.'],
+        pt:['«Olgyay — bioclimatic» lê o clima e deriva dele uma forma; depois testa o seu desenho contra esse ótimo.',
+            '«Popular models» parte da casa que os construtores locais faziam neste lugar — estuda-a, redesenha-a e compara-a com o clima.',
+            'Para mudar de abordagem volte atrás com «Change the site» e escolha de novo.'] } },
+  { id:'archetype', tabs:'archetype', go:'archetype',
+    kw:'archetype model house houses choose pick study apply type vernacular traditional tradicional casas escolho arquétipo modelo casa escolher estudar tipo',
+    t:{ en:'Choose a house model', pt:'Escolher um modelo de casa' },
+    s:{ en:['On «Archetype» the houses built at your place are offered as cards; each says where it comes from.',
+            'Press «Study this model» on one: its size, roof, openings and colours are loaded into every tab, exactly as it is.',
+            'From then on change whatever you like — the tabs compare your version with the model.'],
+        pt:['Em «Archetype» as casas feitas no seu lugar aparecem como cartões; cada um diz de onde vem.',
+            'Carregue em «Study this model» num deles: o tamanho, a cobertura, os vãos e as cores passam a todos os separadores, tal como são.',
+            'A partir daí altere o que quiser — os separadores comparam a sua versão com o modelo.'] } },
+  { id:'applymodel', tabs:'site roof openings ventilation visualization environment', go:'',
+    kw:'apply whole model reset restore original return archetype aplicar modelo inteiro repor original voltar',
+    t:{ en:'Go back to the model as it was', pt:'Voltar ao modelo tal como era' },
+    s:{ en:['Each tab has a model strip at the top. «Apply the model to this tab» restores that tab only.',
+            '«Apply the whole model» restores every tab to the archetype.'],
+        pt:['Cada separador tem uma faixa do modelo no topo. «Apply the model to this tab» repõe só esse separador.',
+            '«Apply the whole model» repõe todos os separadores como no arquétipo.'] } },
+  { id:'resize', tabs:'site', go:'site',
+    kw:'size length width depth floors storeys height facade orientation facing rotate turn bigger smaller grow house plan tamanho comprimento largura profundidade pisos andares altura fachada orientação rodar rodo girar aumentar aumento diminuir maior menor casa planta',
+    t:{ en:'Change the size, floors and facing of the house', pt:'Mudar o tamanho, os pisos e a orientação da casa' },
+    s:{ en:['Open «Plan and massing» (in the Olgyay approach it is called «Site»).',
+            'On the left use «Length along main facade», «Depth», «Floors above ground» and «Floor height».',
+            '«Main facade faces» turns the house; you can also drag a corner of the plan to stretch it.'],
+        pt:['Abra «Plan and massing» (na abordagem Olgyay chama-se «Site»).',
+            'À esquerda use «Length along main facade», «Depth», «Floors above ground» e «Floor height».',
+            '«Main facade faces» roda a casa; pode também arrastar um canto da planta para a esticar.'] } },
+  { id:'shape', tabs:'site', go:'site',
+    kw:'shape l t u h form break volume wing extend carve courtyard patio forma volume ala pátio recortar',
+    t:{ en:'Make the plan L, T, U or H shaped', pt:'Fazer a planta em L, T, U ou H' },
+    s:{ en:['On «Plan and massing», under «Break the volume», choose L, T, U or H (▭ is the plain rectangle).',
+            'Drag the black points on the model: a corner stretches the bar, the break point sizes the wing.',
+            '«Extend» or «Carve» decides whether the wing adds to the plan or is cut out of it; «Open a patio» makes a courtyard.'],
+        pt:['Em «Plan and massing», em «Break the volume», escolha L, T, U ou H (▭ é o retângulo simples).',
+            'Arraste os pontos pretos no modelo: um canto estica a barra, o ponto de quebra dimensiona a ala.',
+            '«Extend» ou «Carve» decide se a ala acrescenta à planta ou é recortada dela; «Open a patio» faz um pátio.'] } },
+  { id:'balcony', tabs:'site modeller', go:'site modeller',
+    kw:'balcony balcão porch porche stair escada recessed loggia projecting varanda gallery move drag facade east west north south mover arrastar fachada',
+    t:{ en:'Add a balcony, porch, loggia or stair', pt:'Juntar varanda, alpendre, loggia ou escada' },
+    s:{ en:['On «Plan and massing» press «+ Balcony», then choose Projecting or Recessed, the floor, the face (S, E, N, W), the place along the wall, the width and the depth.',
+            'Drag it on the model to slide it along the wall or to move it to another face.',
+            'On «Draw the model» the same things come as «+ stair», «+ porch», «+ varanda» and «+ recessed varanda»; each has its width, depth and position beside it.'],
+        pt:['Em «Plan and massing» carregue em «+ Balcony» e escolha Saliente ou Reentrante, o piso, a face (S, E, N, W), o lugar ao longo da parede, a largura e a profundidade.',
+            'Arraste-a no modelo para a deslizar ao longo da parede ou a passar para outra face.',
+            'Em «Draw the model» as mesmas coisas são «+ stair», «+ porch», «+ varanda» e «+ recessed varanda»; cada uma tem ao lado a largura, a profundidade e a posição.'] } },
+  { id:'raised', tabs:'site', go:'site',
+    kw:'raised floor plinth piers damp ground flood pilotis stilts elevated piso elevado soco estacas humidade',
+    t:{ en:'Lift the floor off the ground', pt:'Levantar o piso do chão' },
+    s:{ en:['On «Plan and massing» find «Raised floor».','Choose «On the ground», «Plinth» (a closed stone base) or «Piers» (open stakes).','Then set «Floor above the ground» for its height.'],
+        pt:['Em «Plan and massing» procure «Raised floor».','Escolha «On the ground», «Plinth» (soco fechado de pedra) ou «Piers» (estacas abertas).','Depois ajuste «Floor above the ground» para a altura.'] } },
+  { id:'snap', tabs:'site', go:'site',
+    kw:'snap optimum optimal best ideal olgyay compact form factor ótimo ótima otimizar ideal compacidade fator de forma',
+    t:{ en:'Snap the plan to the optimum', pt:'Pôr a planta no ótimo' },
+    s:{ en:['On «Plan and massing» (or «Site») press the «Snap to the optimum» button in the Optimum panel on the right.','The plan takes the optimum proportions and facing for this climate; you can then move away from it and watch the readings change.'],
+        pt:['Em «Plan and massing» (ou «Site») carregue no botão «Snap to the optimum» no painel Optimum, à direita.','A planta toma as proporções e a orientação ótimas para este clima; depois pode afastar-se dele e ver como mudam as leituras.'] } },
+  { id:'modeller', tabs:'modeller', go:'modeller',
+    kw:'draw model bodies body annex tower round long courtyard row chimney oven build modeller corpo anexo torre redondo comprido pátio fiada chaminé forno desenhar modelo',
+    t:{ en:'Draw the house from several bodies', pt:'Desenhar a casa com vários corpos' },
+    s:{ en:['«Draw the model» builds the house body by body: pick a body under «Bodies» or add «+ long body», «+ annex at 90°, west gable», «+ round body», «+ tower».',
+            'For each body set the plan, length, depth, storeys, roof, walls and position; the isometric, plan and elevation update together.',
+            '«Start again from the archetype» discards your changes. The «SVG», «DXF», «OBJ» and «glTF» buttons export the result.'],
+        pt:['«Draw the model» constrói a casa corpo a corpo: escolha um corpo em «Bodies» ou junte «+ long body», «+ annex at 90°, west gable», «+ round body», «+ tower».',
+            'Em cada corpo defina a planta, o comprimento, a profundidade, os pisos, a cobertura, as paredes e a posição; a isométrica, a planta e o alçado atualizam-se juntos.',
+            '«Start again from the archetype» descarta as alterações. Os botões «SVG», «DXF», «OBJ» e «glTF» exportam o resultado.'] } },
+  { id:'roof', tabs:'roof', go:'roof',
+    kw:'roof pitch slope flat shed gable hip ridge rotate eave covering tile thatch telhado cobertura inclinação plano duas águas quatro águas cumeeira beirado',
+    t:{ en:'Change the roof', pt:'Mudar a cobertura' },
+    s:{ en:['Open «Roof» (called «Roof and covering» in the popular approach).','Choose the «Type»: «Flat», «Shed», «Gable» or «Hip», then the «Pitch».','«Ridge position» and «⟳ Rotate 90°» turn the ridge; «+ Long side» and «+ Short side» divide the roof into parts with their own form.','The colour of the roof is chosen on the same tab; the covering material is on «Materials and image».'],
+        pt:['Abra «Roof» (na abordagem popular chama-se «Roof and covering»).','Escolha o «Type»: «Flat», «Shed», «Gable» ou «Hip», e depois o «Pitch».','«Ridge position» e «⟳ Rotate 90°» rodam a cumeeira; «+ Long side» e «+ Short side» dividem a cobertura em partes com forma própria.','A cor da cobertura escolhe-se no mesmo separador; o material de revestimento está em «Materials and image».'] } },
+  { id:'chimney', tabs:'roof modeller', go:'roof modeller',
+    kw:'chimney stack smoke flue chaminé fumo',
+    t:{ en:'Add or move a chimney', pt:'Juntar ou mover uma chaminé' },
+    s:{ en:['On «Roof» press «+ Add chimney»; on «Draw the model» use «+ chimney».','Drag it over the plan to place it; the chimney family (arcade, stone, brick…) follows the region.'],
+        pt:['Em «Roof» carregue em «+ Add chimney»; em «Draw the model» use «+ chimney».','Arraste-a sobre a planta para a colocar; o tipo de chaminé (arcada, pedra, tijolo…) segue a região.'] } },
+  { id:'windows', tabs:'openings', go:'openings',
+    kw:'window door opening glazing ratio wall sill head facade south north east west add move janela porta vão envidraçado fachada sul norte este oeste peitoril',
+    t:{ en:'Change the windows and doors', pt:'Mudar as janelas e as portas' },
+    s:{ en:['Open «Openings» and choose the facade: «South», «North», «East» or «West» — the model turns to face it.','Set the «Window-to-wall ratio», the «Sill height» and the «Head height»; each window (S1, S2…) has its own width and place.','Drag a window along the wall on the elevation; «−» and «+» remove or add one. A window can be turned into a door or a brick ventilation opening.'],
+        pt:['Abra «Openings» e escolha a fachada: «South», «North», «East» ou «West» — o modelo roda para a mostrar.','Defina o «Window-to-wall ratio», o «Sill height» e o «Head height»; cada janela (S1, S2…) tem a sua largura e o seu lugar.','Arraste uma janela ao longo da parede no alçado; «−» e «+» tiram ou juntam uma. Uma janela pode passar a porta ou a abertura de ventilação em tijolo.'] } },
+  { id:'skylight', tabs:'openings', go:'openings',
+    kw:'skylight roof window slope light claraboia janela de cobertura água luz zenital',
+    t:{ en:'Open a window in the roof', pt:'Abrir uma janela na cobertura' },
+    s:{ en:['On «Openings» use «South slope windows», «North slope windows», «East slope windows» or «West slope windows» to set how many there are.','Their size and place are set beside them; they count in the winter sun reading on the plan tab.'],
+        pt:['Em «Openings» use «South slope windows», «North slope windows», «East slope windows» ou «West slope windows» para definir quantas há.','O tamanho e o lugar definem-se ao lado; contam na leitura do sol de inverno no separador da planta.'] } },
+  { id:'shading', tabs:'openings', go:'openings',
+    kw:'shading overhang louvres fins sunspace shade sun protection brise balcony sombreamento beirado palas lâminas estufa proteção solar',
+    t:{ en:'Shade the windows', pt:'Sombrear as janelas' },
+    s:{ en:['On «Openings» pick a facade, then set «Overhang depth», «Overhang louvres», «Fins» (with «Fin depth» and «Fin side») to shade its windows.','«Attach a sunspace» adds a glazed room on a facade; choose its «Sunspace facade» and «Sunspace width».'],
+        pt:['Em «Openings» escolha a fachada e defina «Overhang depth», «Overhang louvres» e «Fins» (com «Fin depth» e «Fin side») para sombrear as janelas.','«Attach a sunspace» junta uma estufa a uma fachada; escolha «Sunspace facade» e «Sunspace width».'] } },
+  { id:'trees', tabs:'ventilation', go:'ventilation',
+    kw:'tree trees plant planting vegetation hedge shelter windbreak shade wall water terrain árvore árvores planta plantação vegetação sebe abrigo corta-vento sombra muro água terreno',
+    t:{ en:'Plant trees and place walls or water', pt:'Plantar árvores e pôr muros ou água' },
+    s:{ en:['Open «Ventilation». Pick a species from the palette and click on the model to plant it; «↖ Select / move» lets you drag one or open its panel.','The panel of a tree lets you change its height, trunk, crown and density: the windbreak in winter and the breeze at the windows in summer change with them, and the panel says by how much.','«Place wall», «Place the structure» and «Place water» put those on the plot; «Clear planting» and the other «Clear» buttons remove them.'],
+        pt:['Abra «Ventilation». Escolha uma espécie na paleta e clique no modelo para a plantar; «↖ Select / move» deixa arrastar uma ou abrir o seu painel.','O painel de uma árvore permite mudar a altura, o tronco, a copa e a densidade: o corta-vento no inverno e a brisa nas janelas no verão mudam com elas, e o painel diz quanto.','«Place wall», «Place the structure» e «Place water» põem isso no terreno; «Clear planting» e os outros botões «Clear» tiram-nos.'] } },
+  { id:'wind', tabs:'ventilation', go:'ventilation',
+    kw:'wind airflow ventilation cross breeze direction prevailing stack season animate vento ventilação cruzada brisa direção dominante estação animar',
+    t:{ en:'Read the wind and the ventilation', pt:'Ler o vento e a ventilação' },
+    s:{ en:['On «Ventilation» choose the «Season» («Cooling Jun–Aug», «Deep winter Dec–Feb» or «Whole year») and the «Prevailing direction».','«Show cross-ventilation paths» and «Animate wind» draw how the air moves through the house.','«Derive terrain + wind from coordinates» loads the terrain and wind of the place.'],
+        pt:['Em «Ventilation» escolha a «Season» («Cooling Jun–Aug», «Deep winter Dec–Feb» ou «Whole year») e a «Prevailing direction».','«Show cross-ventilation paths» e «Animate wind» desenham como o ar se move pela casa.','«Derive terrain + wind from coordinates» carrega o terreno e o vento do lugar.'] } },
+  { id:'surfaces', tabs:'sunrad outtemp daylight noise', go:'sunrad outtemp daylight noise',
+    kw:'radiation solar sun temperature outdoor sol-air daylight light noise months winter summer hour whole day side by side compare colour scale surroundings radiação temperatura exterior luz natural ruído meses inverno verão hora dia inteiro lado a lado comparar escala cor envolvente',
+    t:{ en:'Read the sun, temperature, daylight and noise on the surfaces', pt:'Ler o sol, a temperatura, a luz e o ruído nas superfícies' },
+    s:{ en:['Choose the months at the top (Jan…Dec, «Winter», «Summer» or «Year») and the «Reading»: «At the hour» or «Whole day».','«Two models side by side (A | B)» shows two versions of the house, each with its own months — for example «A winter | B summer».','«Surroundings: neighbouring buildings and the ground» switches the neighbours and the terrain on or off; «Colour scale» keeps it fitted to the values or fixed.','Drag the model to turn it; «PNG» and «CSV» export the view and the values.'],
+        pt:['Escolha os meses no topo (Jan…Dez, «Winter», «Summer» ou «Year») e a «Reading»: «At the hour» ou «Whole day».','«Two models side by side (A | B)» mostra duas versões da casa, cada uma com os seus meses — por exemplo «A winter | B summer».','«Surroundings: neighbouring buildings and the ground» liga ou desliga os vizinhos e o terreno; «Colour scale» mantém-na ajustada aos valores ou fixa.','Arraste o modelo para o rodar; «PNG» e «CSV» exportam a vista e os valores.'] } },
+  { id:'noise', tabs:'noise', go:'noise',
+    kw:'noise sound road railway airport industry factory source add own traffic ruído som estrada caminho de ferro aeroporto indústria fábrica fonte acrescentar tráfego',
+    t:{ en:'Add a noise source', pt:'Juntar uma fonte de ruído' },
+    s:{ en:['Open «Noise». The roads, railways and industry near the plot are read from the map.','Press «+ source» to add one of your own and place it; the faces of the house show the new level.','«Wind noise (windiest hours of the month)» adds the sound of the wind.'],
+        pt:['Abra «Noise». As estradas, os caminhos de ferro e a indústria junto ao terreno são lidos do mapa.','Carregue em «+ source» para juntar uma sua e colocá-la; as faces da casa mostram o novo nível.','«Wind noise (windiest hours of the month)» junta o som do vento.'] } },
+  { id:'sunpath', tabs:'environment', go:'environment',
+    kw:'sun path day solar time play date solstice equinox december june march september shadow neighbours openstreetmap trajetória solar dia hora solar solstício equinócio dezembro junho março setembro sombra vizinhos',
+    t:{ en:'See the sun over the plot', pt:'Ver o sol sobre o terreno' },
+    s:{ en:['Open «Environmental». Pick a day — «21 Dec», «20 Mar», «21 Jun» or «23 Sep» — and move «Solar time», or press «Play the day».','«Neighbouring buildings (OpenStreetMap)» shows the buildings around the plot.'],
+        pt:['Abra «Environmental». Escolha um dia — «21 Dec», «20 Mar», «21 Jun» ou «23 Sep» — e mova a «Solar time», ou carregue em «Play the day».','«Neighbouring buildings (OpenStreetMap)» mostra os edifícios à volta do terreno.'] } },
+  { id:'materials', tabs:'visualization', go:'visualization',
+    kw:'materials colour color colours wall facade roof finish tile slate thatch whitewash brick stone paint image materiais cor cores fachada parede cobertura acabamento telha ardósia colmo cal tijolo pedra pintar imagem',
+    t:{ en:'Change the materials and colours', pt:'Mudar os materiais e as cores' },
+    s:{ en:['Open «Materials and image» (called «Visualization» in the Olgyay approach).','Press the wall material and the roof covering; the tab dresses the model at once.','The wall and roof colour buttons on «Plan and massing» and «Roof» change the albedo, which the temperature reading uses.'],
+        pt:['Abra «Materials and image» (na abordagem Olgyay chama-se «Visualization»).','Carregue no material da parede e no revestimento da cobertura; o separador veste o modelo logo.','Os botões de cor da parede e da cobertura em «Plan and massing» e «Roof» mudam o albedo, que a leitura da temperatura usa.'] } },
+  { id:'render', tabs:'visualization', go:'visualization',
+    kw:'render image picture generate prompt gemini brief imagem gerar descrição',
+    t:{ en:'Make an image of the house', pt:'Fazer uma imagem da casa' },
+    s:{ en:['On «Materials and image» choose the view and the finishes.','«Copy render brief» copies a written brief of the model; «1 · Open in Gemini» opens an image studio and «2 · Copy the prompt (text)» gives you the text to paste there.'],
+        pt:['Em «Materials and image» escolha a vista e os acabamentos.','«Copy render brief» copia uma descrição escrita do modelo; «1 · Open in Gemini» abre um estúdio de imagem e «2 · Copy the prompt (text)» dá-lhe o texto a colar lá.'] } },
+  { id:'view3d', tabs:'site roof openings ventilation sunrad outtemp daylight noise visualization environment modeller', go:'',
+    kw:'rotate turn zoom view orbit tilt top perspective reset drag mouse 3d rodar zoom vista inclinar planta perspetiva rato arrastar',
+    t:{ en:'Turn, tilt and zoom the 3D view', pt:'Rodar, inclinar e ampliar a vista 3D' },
+    s:{ en:['Drag with the mouse: sideways turns the view, up and down tilts it (on the plan tab, drag open ground to turn the plate).','The buttons ↺ ↻ turn the model, ▲ ▼ tilt it, «Top» looks from above, «From S» and «From N» snap to a side, «−», «100%» and «+» zoom, «Perspective» switches perspective on, and «Reset» returns to the start.'],
+        pt:['Arraste com o rato: para os lados roda a vista, para cima e para baixo inclina-a (no separador da planta, arraste o terreno livre para rodar a base).','Os botões ↺ ↻ rodam o modelo, ▲ ▼ inclinam-no, «Top» olha de cima, «From S» e «From N» põem-no de um lado, «−», «100%» e «+» ampliam, «Perspective» liga a perspetiva e «Reset» volta ao início.'] } },
+  { id:'save', tabs:'', go:'',
+    kw:'save export download file study work json cad ifc dxf obj revit blender png csv svg report guardar guardo exportar descarregar ficheiro estudo trabalho relatório',
+    t:{ en:'Save or export the study', pt:'Guardar ou exportar o estudo' },
+    s:{ en:['«Save study ▾» (at the top, with the tabs) offers «Study (.json)» — the whole study; re-import it on the first screen to carry on where you stopped — and «Decisions (.json)», a readable record of every decision and score.',
+            '«Export 3D ▾» takes the model into CAD: IFC, DXF, OBJ, JSON, or a Blender script.',
+            'Each view has «PNG» and «CSV» buttons for the picture and its values; on «Draw the model» there are also «SVG», «DXF», «OBJ», «glTF» and «Report ▾».'],
+        pt:['«Save study ▾» (no topo, junto aos separadores) oferece «Study (.json)» — o estudo inteiro; volte a importá-lo no primeiro ecrã para continuar onde parou — e «Decisions (.json)», um registo legível de todas as decisões e pontuações.',
+            '«Export 3D ▾» leva o modelo para CAD: IFC, DXF, OBJ, JSON ou um script do Blender.',
+            'Cada vista tem botões «PNG» e «CSV» para a imagem e os valores; em «Draw the model» há também «SVG», «DXF», «OBJ», «glTF» e «Report ▾».'] } },
+  { id:'construction', tabs:'', go:'',
+    kw:'construction advisor continue walls assembly u-value thermal next step construção paredes soluções construtivas continuar',
+    t:{ en:'Continue to the Construction Advisor', pt:'Continuar para o Construction Advisor' },
+    s:{ en:['Press «Continue to Construction ▸» (at the top, with the tabs): the Construction Advisor opens in a new tab with your study, so the walls, roof and floors can be built up there.'],
+        pt:['Carregue em «Continue to Construction ▸» (no topo, junto aos separadores): o Construction Advisor abre noutro separador com o seu estudo, para aí compor as paredes, a cobertura e os pavimentos.'] } },
+  { id:'changesite', tabs:'', go:'',
+    kw:'change site place location restart new another plot mudar lugar local localização localizacao reiniciar outro terreno',
+    t:{ en:'Change the place', pt:'Mudar de lugar' },
+    s:{ en:['Press «Change the site» at the top: you return to the first screen with your place kept, and can change the place, the coordinates or the approach.'],
+        pt:['Carregue em «Change the site» no topo: volta ao primeiro ecrã com o seu lugar mantido, e pode mudar o lugar, as coordenadas ou a abordagem.'] } },
+  { id:'language', tabs:'setup', go:'',
+    kw:'language english portuguese idioma língua inglês português',
+    t:{ en:'Change the language', pt:'Mudar de língua' },
+    s:{ en:['Use the «EN» and «PT» buttons at the top right.'], pt:['Use os botões «EN» e «PT» no canto superior direito.'] } }
+];
+
+/* ===== THE HELP ASSISTANT (v1.221) ==============================================
+   A floating helper in the corner: the student asks how to do something and it answers from a guide written for this
+   application (HELP_KB above) — nothing is sent anywhere, no account is needed. It says it is not a person. The guide is
+   searched by plain keywords in the language of the page (and the other one), the controls it names are looked up in the
+   page's own language, and each answer can take the student to the tab it is about. */
+(function helpAssistant() {
+  const AV = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAEAAQADASIAAhEBAxEB/8QAHAAAAAcBAQAAAAAAAAAAAAAAAQIDBAUGBwAI/8QAQhAAAgEDAgQEBAQDBgQFBQAAAQIDAAQRBSEGEjFBEyJRYQcUcZEjMkKBFbHBM1Kh0eHwCCQlYmNzg5KiNUNTcoL/xAAZAQADAQEBAAAAAAAAAAAAAAAAAwQCAQX/xAAjEQADAAICAwACAwEAAAAAAAAAAQIDESExBBJBE1EiMmEF/9oADAMBAAIRAxEAPwD1KelVDifSDqnEGnqzSpEsblmjOPTarf2onKC2SN67NOXtHGt8FF1bhm5v9RSKGd4raGHkDHctmnMWk6nFp9m0JT52zJRS3R1q5YrsVr8ta0Z9F2VaDh+a70y7TUpibm4bnyp2QjpiltK4de3umur66e5nKeGC2wC1Y8UYDaue9HfVFXseDrC0uROjTEhiwXnON/antlw3pdncmeG1QSk82cd6m8V2KHdPth6pCaRopYqoBbrjvQiNcflGPpSmBXGsmgmMD2rsUfagPtQAXGKNkCkbieK3jL3EiRqNyzNgVTNb+JnCukkiXU0nl/8Ax245z9+n+NCTfRx0l2XjJPfFFeJW/N19axbV/jnpqRP/AA+yuGforSMAP8Ko2ofF/XLpmMV20KMdggG1MWOmLeWUeoeVcqSSce9BMw8Jt8YFeSpPihxDGR/1SQA923zUxpHxo1qI8k0kNyO4cYz+4rX4aM/mlnpqCeKQYSUH6Gl1B5R5vvWG6D8YLW7uUi1LSljU9GjffPtmtS0HXrHVoVk0u8WQHrDIfMKxUNG5tMsOcdaGk4pFkBwCGHVT1FHGxxWBh1Iz/hyLJ2Oxpem9/vbSewzQcY4FdQL+WhoOgAUNBvXUAcKGg3riKAB+tAa7FCRQB1diuoM0AdXChrqAOrq7NDQAFDXV1AAV1NdRv7bTrV7i8lSKJBksxwKxTjf40FRLBw8ERF2NzIMnP/aOn3rql10ZqlPZsur6xY6RbNPf3EcKAZ3O5+g71kHGXxsgtleLQ4gG6eNLv9lrBOIeML7U7h5Li6mnkJ3Z2JqrT37sSWPWqJw/sRWbfRdOIuN9T1md3vryefPZnPKPoOlVw6hzZyuQahjOHO+AfWgWcKdztT1KQhtvsk2uyw8pIPekjduDvTQyZIZDvQO/N23rZgfR3nNs+CPQ0mH6tHsw7UxKEtt0pbw5diudu9cDRK21+SBzE8wqy6HxNdWE6PBM6sCDs2P3qickmcqDzVyzyxsDjpWWkzqbR7H+GPHo4iVbS8kVdQQeR+nij0PvWmxyh0DdD3rwbwvxNPpV/FPBIyOrA7HvXpP4f/Ee31O8Ml9dJGJ+VTHzdH9h71Lkx66KseXfDNiBPXFN71yIVXlyZHC7fX/Kom54o0i3geSe8SNV2JPrRNF1eDVpfmbeYS2seyHcHmPt9P50rX0dssYIxtXUQFWUMhBHtRx0rho6uoO9DQAFDQChoA6uJoaDFAHYrqAsM4zvXZoAEUNFzQ0AdXUNBQB1V/jTivTeEtJkvtTmVcA8kefM59AKecTa5Z8PaNc6lqEgSCFc+7HsB714t4+4xvOMeI5b28YmBWIhhz5QM7DH+80zHj92Lu/VFg42+Iep8VytNdytbWjE+Bbq2ML6n/Os31C/DgoWxGOgFF1m5aOUxhyzgeY+/f8Ay/aoGSQs25yfSqlKnoldOh292oPkBP1pJpGkOw3p1pWkXF/KPDjPKTjNX/QeDY0UNMp5vUil3mmB+Lxqy9FEtdNnmAPKftUnHw7cMufDI981rNpoEEaqBGuR7VIfwmLGCi4+lIfkt9F0/wDPS7ZiMuhXaKTynPpTaGwnaQIUbmJ6Vuw0uADAjH7im38Cs/FL+EA3rXV5DOP/AJ6+GV6bo8rS45PuKtWk8KtN/aLhTudqvVvpsEWCsa57mpGCNV7Ch52zc+FM9lGTg1OcsUAX0xTS94LUphE3zucVqMaoyZxRxEjL0rSyMxXjx+jz3xDwld2GJIEYjGTiorStUmsbpQHKOrDOdsb16Vn0+KRPOgbb0rJfiBwbzO11YpiTuAOtMV77I8nj+vMk7ZcU6ff3Frp15qkz2yNnxFIAZz3JPYVsvCtnbRIp0nVHkVcM2JFdW33BHavFyNJBOUYFSDgg1fuE9ZtrJYpVubu3uM8sgDeR1/32orHxwJnJp8ntHS5/GjLpsynldO2ako2DDbtWJcMcWNHd21zYXL3UUuI543Pmz2rXrG6jkZXUFRIvNg9vUf79anqdFM3skj1rtqIyksDnajY2rJs7IruYZoqDehC4agAwOaDNDXUAVXWNfNsEns4vHyMFc4xUzpEslxbrNKQC4zy56VUCoK4NKRTT25BhlYD0rXoZVF8rs1V4tauI+XnUOMU+i12BiBICma5pndomicUXm2pCG7gmAKSKf3qE4/1+34d4Yu76eXkAUqhHUsRtXDp5/wD+JDjF9V1mPQrCUm1tctJg7M/+lYXPcCBgse7L3FSmv6i1zc3N22fEmYnc569qrEjZz3NXwvWdENv2ezrmYs2T1xUzwnoMmpzeI6nwwfvULFCZHAPUnAFbhwXo4g0+Hy9gTSc9uVwVeJiWSufg80DQ47aJQsfT2qyCyCKCFxT+0t1RRtTiQDlxUWvrPYlqeJIyOKjEYNLOmOnWk32NcGBGHtQco6kUYgkbdKNjYUAAq+1Ceu1HX8uKFa6ZYaAlRSyvjodqSAOPpQgd62mIofq6tGMb03vbKOaFgwyDSavg7bGlzPzKVz23piYlyef/AIlcPjTtQa5i2Rjv6VWtPuvD22IPqMitf+Jdsk2nOWXOBn6VifKYXJ35T0qrE9o8vyY9aNB4U1aWzuOdeUJkNyh+Xp6HsfrXongviaK9gtSt0ZJ0Ayjndl6Yx615Hs7gqBg4B2q58Japf291GmnOZGB3ibv9K7eP2FRk9T2xZzrcQh0OR0pwRtWTcA8bCQBb1DEzMAynt7itWikWVA8bBlIyCDsajqXLLppUgwFDQUNZNAV1DQUAUNl6VxGCKVYZFBjcU0UCy4x9KIUz1pK+u1t5YYyRzSHCj1pz1FcABUPMCMj6Vjn/ABFa1MlrYaWXLI5MjAn0rZ8hY2dtlUEmvLnxs10alxJ4YBAt4xjP95t/5YrULdHLekZpf3HiPyj8q0SO3Aj8aY4B/KPWk4Izc3qRgbFqeOfGnAHToKpJmg2kxGS/iJG3MMCvQ2gxcthAO+BmsJ0WP/q0Kk9Dk1vWisDDHvtgVN5HaPR8DhMnEICUVznfvQEjGK7ORgCpWeihJjvt3pKTGemaUdd9qAAZGetc0NXQRQSMYxQ8oHXtRgDmhcYz9M0aONgADBwa4DIHrQxjKkijActdRmgQKHlHWjqBnrtQyL5dtjW0IbEfTI3pNyEbmox5u4/cUjPnl2O4rRllV46Xm02XBzsawxwZA5x+U7itk48uylk6d8YNY2CRKSO5qrx+jzPN7QEf4L7nKnffuKn9A1B7DUILuKXCI4yw6gVBzJzQ5A6f7xTaGUxnlHSqP8Iv9PU0fyWsT6dqkSr/AA+5XwpuRhzI5GzHHQH/AANa/wAPBbSKOzjlJAQNGTurr6j0NeXfhRfJaxp4kjPZXLeHIv6oZeqkfXG3rXoi0d4bKF7RS0KeYcu5jcdQPY1HkXOizE9rZelO3mIzXAgmm9pcR3VlHPHuHXNHUYOanZQLihogcUV22o2BSw4PKM7kZpK8uUtVRpDszBR9abwsXvUU58iCjXyxzXMPi48KE87fXtTRY21GAXOsaex/QC2Kl9sYFQ1vJjU7u5lbEESgKakdOJljNwx2fcD2oBkNxtrEmm6LMlvEXmkUjc4Cr3JNeReM9TOq67e3hIIll8vL0woxmvRHxy1qKx0G4hjkBu7hfBRQ24Xqx/kK83a9p09gbVZonTxEyvMOu++P3psfsTbG9g3y6yOP7Rl5FPpnqft/OhtZAJcjt0NEuGCRhVG4GSfU03jlIK4FNMPonbKTw79H6HIzW3cLTmW0Vh17VhWm/jXOe2etbhwUmbGIjcdM1L5PaLvBfZbFXmUHvRwp5c4xXTSw2luXmdVUdyagp+J7JVJ8RQoPXmFJ0X+6XZOOoG9EwM9sVR7/AOIFlE3hxK0jDuO9Nl47ZyBHBj13rLTNrLH7NA5gCfSuJDL7Yqs22uC6iVx3qatJ/EhVj1xWPYYuehxC4ERyeho7EHYVFXk5hydsHeqrq+vzW0haN2x7V1Pk5ektsvythiuRSqOCdznFYvqXGmpJho2Ktnp0ptb8c647gIrOO4C1QkQ3nSejcWkj/Lzb0hcqPDZh0FY4eKdZ8VHeKSNM5YkVZtF4vkm/CmBdT7bitOTCypvQz+JClbTmHQ1k36s+hzWufEKRbjR2kTBHtWRKckg+tUeP0Q+b/ZMcruGX13H1pG3gSS5USMUjJwSOq0qDlE7EjH7igmBGGBw3r6+tPZGmWLg+aayvpIHBKEiOQHcA5yrfscV6k+GXEEFxZW8bMRcJiKeN+pbs319fXY15h4RniN7bzS3AjRmEF0WGfwyR5v2/pXqngzTrRIIblArs4CSYGxkTA5wfQgA/apc5VgL3EIrWIiFcITnlFKpIXAIQge9HCoo261zEBakZWAWwKRaRmOBQt5jgb1zYUYFZAzvS71ZHlc7kKMDvS5ZW026lc5yCzE9qhtNBTVGZiPDw3KB6ZqVu1Ph21pHs8xy4/wC0bmn9mdCVlbvf6fB4iFIHAZgerVLTEW1oQpCqo3JP5RThXUqqoMKo7VD627ryGTlOWxDFnZm68z+w64rqRlsoKcKRaxxTNq+rW5TTLMc0QkP9s/XLZ7D0rFvivrq6xxO7xuGhgzHHyjAxkn+taX8UeM2i006daO0pY8viDYyN3NYNqFpd2t68V/BJDcABjG4wRkZGR9KbIquBpMxPXod6IpwSewo0owd8miO7cvKQAB2FbMklpcpWRQD1I2r0LwnH8to8Lkb8nMa89aCnPeQrjPmGa9H26vHo6LFs5QDepvIfKLvCXFMp/F11dXt2sSM+WG0YOw+tRmncLXN0vNeTsi9lFWxbGKyD3l6QW9c1TtR1zWtYmkg0G3MdupwZsdT7VOrb4RS8a/tQ8vuFbCC3LyTAMO5IGaq76UqyH5a6THoGoZOGtclQtdxyyys2cvOQMfQV0eg38CosgRmP6ck/Zq00/wBnEk3/AFJvR3lidYWkB+laTo0TzRBScHG5NUPRNMMPhzS8wZSPKxya0XTn8OAsOppCW2WQuBlrtmYbUlX5qzHVYGmuSssjBc9jvWq6uRPZNvvWc6npT3N1K4kYKB+Xpn963rTMZFtENCulQ5ab8Tl6nsPqak7LifQrVuRbdl/7lG1MIeGo7h3/AIhMMfpRDgL9KlLXhDT3lzJK8g9GatppdsneOn/VExaX+jakojjkVXbpnakbrQGtZPFtyCp9Diuk4G01ow1rM8EynKlWp5ottqVmDBep8xED5ZB5s1pP9GHD3poj+ILLxdDdzs3LhsHY+9Y5I5R8e9eg9QhSWxeJEIUjcMN6wLWYGhurlDs0bn7ZqrBXZF5c9C1u/iQPnflbIoSwcMP3FMNOmIjlXtsaWgmUyOM9D3qlVshc6F7GYx3aAEAE4OehHvXqf4HcQTajor6Xeq/j2Lgo/qmccp9xXlQRFnDKDy5wT2zXsX4RaCf4LBqR/DvJIkjnUbBmTYN+68pzU3kPgfg7NTC5ALbUWRsjFKfoHN1oqReYselSFYRRyLk9aK/T610ySEnDDFJW8TMMNknPU1zR3ZkvDk4kvJHuZByqnNj03qcywniunGZpjyxp6LVa4MgJsEknU4eQuFYeZvTPtVmWRjqkCEiSVVJJHRRTp6Msm4YxDAozk4yTVd4klhgsri+vW5YY0IUDqR6D61ZJjhAMZ2qKuNPS7u0nvcPHDukP6Qf7x9TW0YZQuC+DTqetrxJrsIRVP/J2hXAUdmI9agfi5wPFFFfay+C9xNzOw/SAu2K29DlQcYB6VUfiZDDd8LahHKgcJHzczEgKf2o2ZaPItvam4u2t/wANcZ877AD1ptqVrHbycscyTbbsnSpvQbFdV1i9gOQI4HdQOpIxTaSw5ouVI3Z8n9gOtMVc6MvG/XYbg62a41ezj3/EkH2FekrdOS3CjGw71iXw00/n4ihY7rChY/WttKhk5T07ipPIv+Wj0fDx6jbIXVtDGoxEPM3IT0XvTeO1/htukFtCnKNgq9vrVjdwcIBgDYAU3ktQzAkZ+tJ74Rep1yyuzfOT7IFQ++9IQaHPIzPcTEH2q0eEiNlAM0RnAPmx9aNa7Na2RltYpAgQAs2epqaRQkIGNhQQiMqCMn0NLTqVXYZzWon6G/gzuIw8BCjr1qKNqjFvKCD1FTcWx5SRj0pN4eV9ht1rbWzD4eiFfQ4JTkg4pIaCqNlXfHsal1vIRMYweU5xg08gKucYBHrWdSznKIKKwlic+GSARse9TNtEwhAf/wBwqRigBNKSW6iMhRvWvXXQqmumQd3ETkMNx39aw34gaf8AK65cMB5JBmt7uRkHOMisr+KcGY0cgZ6VvDWqJPJjcbMoiVk5juARvXAkTsc9anGsi1kX5QOUZ2qDCEyAkYBO1WJnmuddlh4egmvGW1jQsksq5PbIB2r3nwhYmx4d06KXHirbxq5HchQK8w/8PvBkuq3sV/M7C3WbHIOjDkbmJ+4H7164CBI1ReijApOatvQ7DOuQOUE70Eh25VoWOEoiqRv60hjgQMADvR1wM0UDFC3SuAZlp9upt0SLmbDEM3TvS9sYoLu4IQs4wFwM0vZSCO0lZtgrN1olhdRyjkTeVgTkDpTTGx0ZiEjDnEh35aQvGZnjiQ4Lbt9KNemO2aKWU+bGM+tNInNyJBnlZt3fP5R6UAOvE/HCCTEKDzMaPqVvb3dhJFJC00bqQVXqRTOSCO+EcCMwhQ7sD+apTUJGt7Jvl0DOq4UUAeUJBFo/xEvFs4ZLaPxiiRud/MOXc+m9TVhpLppty7RgM7mMn0U9cUTjzTXt9cn1C8Id5pPEJTzBcHPLn12qX0+6a54VmuIRhnVXAPqdqTkprlF/izNJpkXweostclUDlUjA/wAv8a01d0P86zG+jbTxpsygjMe7dcsWJ/pWiaPP41nExOSR1pWX9j8XG5JGziDuWI6bUrMuD0oIMKmR1NBcTqIzmuS9Iek2xhclYlLHoPWqtc6n8xfG3hyQN2IpXijUGSIhCeY9BSHDmneDbNPOcyueYmuN7HJaLcsJigRV2wBS0jK0QJbpWea3xo2n3JhaMuAcEr2o1jxjBeHCy8rY/K2xrbqtdCvaG9bL35cAgigkYH9Q6VUZeIYlHM0oCjrvtVS1f4hMs/h2Kc+/5jsK3DdcJCMtTHLZc+KojBJDPAcsRgge1NuH9eLNySnDjqDUHo/EEeoopvJQZmzgAYC0XVUW2uUnhbB74PWuVDNRllrs1Oxvlkx3+lSLSjYdM+9Z9oGqrIqjmzVqt7oMdzvWVTOZJT5QrfgKWOOtZPxy3zmp29mjAszDINajeyAxM2elZg0S3fH0KsfLEC5x69qdi72RZ3wpK9DaOqXcPLzMgK7etPNE4BvNW4otdJtYecQL/wAxIpyCQcv9i3L+1aDofDnj33M0eDNJgAddz1r0Vwnwzp/D9ikdpbxpJy4LAb/f601ZGifJjWxhwBw7Dw1ocFpFEqMAWPqCe1WosaErmhxtS97BLQmTmuUt3FKKB6UJAxXAEyd96CVvL5etdIAabXd1BaRK07hQWwCa4BnyWrBJElkLs8mMdBipQeHBHzAKqgYOBUC9276ncqjgRwnLOxwAaG4uJb+aOC2LMg3d1Gw+nrTE9mNCerXJ1K9ijibkt4xln7g+3vUrZWxeIJyeHbDt+p/c0dLeGyhRY4GLDuRTxGJUEgj611HGw8ccceORQuPShuiPBLMRgetcCKNgMpDDIoOHn/4s3kEdxfW2GmdlVLREHlTm/Mxx1PYUb4e2DzcPpHJumHgcdwwPWrr8QOGhfalZXD86wiZXflG2BnP2G9DpttZ2lo8lr5UuLiR40HdfX6bVPlekXeLWrKFxdpc1pw5Lb8zMYZ1eOU7eU+n0NPuELkxaait5sbDepvjcB+GrhsZ5MEY+tU3RZh8qhTZRvkDoPeuf2gdT9crND8ccgwaZ3U34bEnbFRlneGSAb7E7e9I63fLb2Uj5AIWk6fRXNrWyA1i9jN2FY5wcmkb3i23t4RFG4L43HpWfazrMs8khUnc7kVEGcu3lYse7NVseP9Z5ub/oPbUlg1i6W7uBIG5lLANg+vTFIJZsLX8IZbqM7kZ/3/Kmej2rveIdi359zgbdKmplXljM7c6KeU5OOg/0A/an+qXBErqv5Mh9RsZ7ed4maRiEL4Y7DbPSmdxaiDyySeYYOB7j1q1arcJcRQy+R0jVIMn2wTn2361Bahbu8fhsGYxuwDAeu9dnSMXsj/mZYceGxUDfIpWXXr14vDkfnQdCeoppNmFCsq4PTB60zhmGeVu1aejCqkjQOBtaLXK28zAk7KT1rUbe4/Dbm9OtYNoUot7+Mj+/sa02+1g29ivIcMRj61Nlxc7Rdg8h+mq+Fml1aOOzbncAHrnrVc4UiFxxRdzBfNydf3qvQ373UMivuCMirV8KVk1fiuOwt1KeIrB3xnGBnJ+1Hp6yzP5VdLZsnw90r+Iah8zL/YW5B+rdq0yS/gjkEbSgPnGM0w0zSI9M0tbOzJUdS+NyfWqfr/C+v3urW93aXEalDhiSRkfSktv4dp7ezRrW7indkjcMy7HFOsVXeE9OutOt2W9ZXlY5LDvVhLYFaT/ZkHpSbHJ2NC2SKJg9hXWAbFRHEUCXGnyqyc7AEge9SoDU3uLXxI3DMcEb4rjQGGaMkmoKfmLpmgduYw8v5z7mrpYfMIoi5PCjUbBFquWd9DbpavApTKDYDPL7Vb7W9SWIESKdup2qfxq99ujt8C6hgq82Tk7k0q3Sm0l3CqgFwSOw3osd2JTiME+1Wih2OlHUY3oi5CgHrRxXTglf2iXlsYnxnOQT2NVC/wBHh4f4d1OYAGQIzJJ3APYeg9qu2aY69YJqWj3VpIMiSNh/hWKlUbinLMB4n4vtZNJNmxZbqVAeUZwf3/Y1XINQxb2cLZEDqSAO5zvR+OOG3tLu7ngLNDBIsQHQ4wDke3mqPsIZBHEZF8qMeXfcbVmJSkfeWqvbLM+peFHDykrGq5OO/t/v0qM4l1BrzR52jyWyM/SovW7vmhymAqjYE70npNzHcWc8ExHh4GT/AFrUR9YZMz5lFKllIcjAJz1NBaGeWdEij51BzykbU5urPl1IIMhCdubvV40HRlW2WTA61Rd+qJMOF5K0MdI0+9mdXmjWNcYBVckVaLfhjT/Fk8SO5mBOzSHH1pzFrcGmQlZYlPL67UhNx6oi/DtwXY7D2qf2uuj0/XBjWmSKcOaYEdY7Njk5HM2aVi4bj8ELEiRqG5t1quHj0sxMUYXA3Yjbam0/Et5PC5F0EJ35fatKLMPPgXQPEOhaVHM/zBae4PTLdftVD1nR2tHaQLyoem21Tk11cG4Wa5UEZyGo+v30U9j4bsOfGMU5TS7IstxabXBV9MRpJU5T5g2amLy+ZpCAcr2qJsGNvK0oGyjH3FFD5bck5puiP210TdhOYIXeKUh+gz6V6W/4Y+G44dIu9emQmedzDET2UdSPqf5V5iskIdAyklug9a9zfDTTf4RwNo9py8rCAO3/AOzbn+dJy8Idh5ZaSooABig5veuB2qcpBwM0YgUnzb9aFnAHUUAHPSupLxVx+Yfeu8ZB+tfvQAqOldgUl48YG8i/ek/m4M7zR/8AuFAGI6TZ3UgQrGoSVQxZf0mrJBpyMMvEWUdAWxvUFLxO8bolnZeMCVBdW8hz3Bqf0/VJbgBflX5xs+OgqXxpxwl6nKbY/S1dVHIscQ9hk05hiWJfL1PU0fJKgmg3NWiw9cDQV1dAUo3XaiUNcAqWv8GQ6il6yMDLMhC8w2B/2KyLi/ha50CFppI28LxdvbI/zr0WDVV+JNml1wvcs6B/Dw4yemK40bVM8v6m4uLbxG8uCVA71BLM9uWG6gjfHpU3qhC8/kIYZ7etV+SMu6qu7PtinwuBF09hROTcq7jJz5avuiausVsgcDI2GelUEWzhpSxAMWx+ucVZNBspGiiaVSX8zkEdFHT7k1nJO0O8fI5ZJX8PzIaY5dm8x7VCXkbxyARcoZdiW6VYbqUR2ilQBscHNVW+554pDkhwd8dxsKMaNZ2mHSFJbUoeUEDqOg3P+lFtghufCbGAB5vYgUzgYLZy5J51x/rR7uY4SSHdeUA5HQinkZN38/iQpEOXMShMEb49f9+1V9rVrhykRYuG5SO31p9pniXssbBhnBVwf7uO/wBMVO6TZf8AMiVFCRoG5mOxYnbb9zQkwbTKffRm0mlg3/KOv7GmcPml6YNT2sWwjvLeO5OZfCGcY68xxn/+cVEwKDdMgyMOQB3NdFsvPw50U6xrtvbsCQG5mbGQAPWvTSzawiqiaiyoowAEGwrP/gLoq2+hTX8qp40xA75AA71qHLvsMCpMlbZZinSIx31gk82qTgeyigX+KZ/+rXOP2qRZSWoDERviljBrbQX086RtqV0eY7705vbGXxmVby6Kj/xDUhpEHIzzN+kbfWjseZietAED/CnPW5uj/wCqaMNI/wDGnP8A6hqZIPpRgu1AaK9e2ENvbmSVpyo64kY0Nro9pLGsi+IQwyMuanJYw68pAI9KaSP8tC48i4Hl5jgVzYFV4Z4aOkzzWsmZrY7ox/SOwqx2Nh8pfTzLKxjlweQ9AayHR/jFqFy0vNo8ZCnGz/6VOQfFOZhl9I+0lLl454OaNVOMCu7Vl1x8WI4IS8ulTBR1w2ae2nxNtZ4Y5P4fc8rjIpn5ZOepooNBneqNH8RtPP57S5X9qFfiVohlMZWYOOoK138kh6sveRQg1UD8QNGUAsZQMZ/LRB8ReH+ble4dD7rR+Sf2Hqy5qaaazB83pVzBv+IhXb6VAQ8ecPy7Jeb+61I23FGkTjyXan9q77z+wUs8uca2MtnfSBo2jjLbKe3saqUTFrtOoI2FegON9Hh1aO55cM3OzRt7E7VhuqadNZXr+KCHVvTvTMORUtHM+Jy9/B3o9t8xHfvMAVU85B7nOa0ex0ZrnSyqkCRoUjzjdU3JJ+1Z9w3Isy30cjL4sqArk4ya2zQ5ObTCy8rO9oQxHQMpDFfrynanMVL/AEY/rsHgNDEWOAzDbuAdqZzeH4L4AGOUb/WrTxPAJb5ZIv7JZeRU9Qw26/Wq5rti1pG8ZIaVJFEvL0DEHb9un1o0jTorH5jKgJye49KNYo82VYEqNyPpRkURSTq+SWjAUDuSw/pmprRrBXsrqaQskTHkUqMlhnGB71snJTg/TwRcty7eCxB5ehOF/kT9qutpZwwwzvMo6cqZ36DOw+tMeHrFTaPbJgGRo0Ynv1PL/gcmmPHet/J20qRTkskoRVT2zkfejZ3X0zHWrh7nU5nk5gynl36jG39KlODtKOo38TSAtGr5b12pnoVidU1hIm/I5Jatl0LSYNPg5EQKxpWXJ6rQ3DheR7+Gq/DuJIeHwI0CqZCMY9hVqGOXoKhOC7cpoMJzszMcfvU66gDFS/Cp9iYAOdqI25xSmAOlDbpzzqp9aDg5f8G0RP1NuabKABSt4xefboNqJymugB260I2FEU5NC2aAOJGaY6rYQahbmK5BZeuxwaVv5/lLdpWUsB2Fdp8i3sKyqGAbsaAMD4B4W8bUZbW7PKHYnmXuPWtIX4cWCnyzy/eqp8KeZr0u7FiJGAye2TWx561j0S7OdmUcd8J22k6R4kLPIXPKQ3SrHwDY2EnDenRSQxvKydSvpSvxJIfR40PUvmi/Dz8LSbaaTLeQgeiiuNaBEpqWmWFvfWKLZQlZnKt5fasr1XSoz8RtRtoYlVDjCjoNq1e+vrXVFh+RuFaWGYZI3K+tZzr8gl4q1Ge2dorhSMO4wM9q49HRbReDUvJZ4mvA0+cuoXZPaoHjHhgaPqsNv4gk50L5x0rTeDb1JIhHborv1nmHRn71XfiVH4nE1pjp4B/nRMphXBU9I0tDJutXTQ9MiFyWk8kMY5mNR2lwcpHrVm+Se40K8EJ5ZW2U/SnTiT+GFXPJG37QzTtJCo8Mny1UuJNDt9RTmZVLb0/4bupLvTHEysksMzxOrDBBBp7OPIdulSNuaPW9ZuNGD6hpsmk3LLJkMpHKem2avfA/E0rSfLSlfAmAXOdgQNifuR9qmdd0aHUVG3mztVLl4cuNPuS1u5K55sHY9elW4880tPs8zL41Y3uei43FsyygyQh4oXU83c8u+PsKo93M82lPJKT8w10/l65yWP8AMmrhpGpltN8C8jPiKMDm6/eq5xFalLxZLcgwsRKwG2DuD/M05abEWmlsz66dlu3DEc4Qj6HG1WuHnh0qGHnUGMc+M9hsfuSarj5Gsu/L4jFvKCOpqXHigpEgxKcg5GdhtTCfZaNH4jhs4pZHk/GVWYKBgKAvXHqTgfTPrVIvZnv8xO/M2Q5f1OKldM0G4uROs/8A9wAM5O4XOcAe9WnSNBt4R+JCPYEZpdZZkbGG7G3AWiCC2+ZljxKTsfQYq9xRnm3O9N7WNYYwiA4704UTTzLZ2Q57mQfsg/vH2qRt5K4PQmVijk0T4f6gbmwliBzHFIUU/Tr/AI5q1Eb71TtJih4Z0RRGrSJbxlnx1buT9as2mahBqdhBeWkgkgmUOjD0p+aPRokxZPfbHDjal7RQiPKewwPrTc5Jp1cDw7WOPO53NJGjYEs5JozNtQRrtXHFdABB3oe9GwK4YztQAjcLmJsjI9KG2hZ1AjPhgDmyKPMpeF1BwSMZpLSImtNMdHkaRi3KGbriuAY58Lji4f8A85v5mteLVkPw4KxXMhZgFErbn6mtRF9BnHjR/eu2jEsgOP18SwjAK84OwJpvw1KsmgQ2Vu5V1Uliu4x6U049SOZoJ7abJ3DKD2pjwrrkQ0ONY7Vi1vIYubOOYk0unpDJWyVvbNLLTEuNNjEN4Gwiu2CwJ7iqfxH8xqWpahIyiJuVQ6jtgVO6z89PxnYrOgjhnIIx6Lvg0y4hkReLdRjkISJiqq3bPvSm/ptrTSJ7g3VV+VS00y28RYoxlugzjvTXilmu9bsJZF5S1uTj03pLhi4ttIN9pyXaNJNKB4g7AjfFOdaeGbWrT5Z/FiihKFh0zTMD32Zzd8AWcYXBq16SB8khBBDZNZ3xVrMekaXKEcfMupCAdverxwkCOHNODEk+ArH9xn+tX41skp6C6ro6SLLLaqqSueZgBjmOKq0qkZSQFXU4INaGDmmOqaTb6hH5xySjo69RSM/je38p7LPG8r0/jXRn8keG64oWtkmxzqCfcU81PTrnTXxcrzRnpKOn7+lN4ZMheh9KgcuXpnqTU2tohdV0VWckArn9QqGk0vmjlSQuXxs/b3q+uCw3Iz70xuolORygZ71qclS+BV4ZvtGZWPC3hStPKwJ7H0FTVvpMaOcJkkfmParR8soGSNuwoEgGNh96a81V2InxYnojvlERBy4DEfvTm3g5UBPT1ozhUDSyMMdhUpomhXOs8jS80FiDnPRpPpRE1b0jVucS2xrYWtxqdyLewXYf2kzflQf1PtV80fR7bS4iIQWkb88jfmY08s7O3sLZILWNY4l6AUtnNenhwrGv9PG8jyHlevghcxCW3lib8rqVP7iqH8EtfhtTf8PXc3K8c7Pb83TGd1++/wC9X26lEMLyOcKqljXlqDUnXiC5uIW5S0rEEH3rWaPeRWG/RnsmBfElUdu9Dcvzykfasq+HXxKjMfyetN5wOVZu4+tahC6XCCWFldG3VlOQa89py9M9BNUtoMBgUVdyTSjghTtRUUjtXDoJG1APpQsCSBQiM+tdAICSaNdExSIuPIRn96PBEWcZ6Zotz+I5DdCa4BhGiRtZxSLkyZYsTj1p7b6lAxfnkVCmxBNZ0eNbyByyIIg2xzSUt094yT3EDmOT8zg4yazfkqfgmWXE8RRTX72wdSpzggUTS55dOjuoVb8Pn8YZ3wTUNYx2lnP4qSJzY2XqRT671C3gIkuJUHiJ5sn+lQ1nq3pIbL+lj1HWdUBspjIruW5lGO1NJo5dRgnvrmVVd/OW9MVUb/iiKXwltw7GNSoY7AZpqeJZhbeDtyYwPpT34+bJ0tB+aU9lls9TWERM0aGEuQ8hGGPvUhNxCCClmBCg/UeuKzptSkmbJP0pO+1Fobcxq3mYb+wqzF4zlcvkxedUw/EWptd3LnnLDOASa9L8O+XR7JfSBB/8RXkhpeaRM92G1etNCP8A060/8pP5CronSJqrbJejKfWi7Yrq7rYbBnijniaOVQyEYIPSqbrPDs1oTPpoLxdWhPUfT/KrmOlcPek3hVrTH4s9Y3uWZtbziZTvhhsVPUVzQltznerDxJpdhPJ4sN3Fa33QHOzexFQmZbVzBeJ4cw9eje49a87JgcM9fF5E5V/o3aMjY03nZY8KFLSNsqgZJNP+We5cRWcLyzHpgbD61Z9C0COwIuLkrLeEdey+wrWLC7MZ884l/pD8P8KhuW61gczdUt/0j3b1+lW/yqoVQAB2FGOTRCpNenjxqFpHiZs1ZHugp3NGIwKMEA60V8mmiCscfX3yHCupTg4YRED6navLVvIVl5vevQPxvuzBwkYgcGaRVrzwjAPWjLLEs5CrIjEN7VYeHOPNY0WZTb3b+H3RjlftVOtpcpyk0WY46Visc0tMJyVL4ZvOlfGtDypqtiCO8lu2P/if86vmi/EHh3WGVLe/SOVthHMOQ/47V5AaQg9TS0Vw2xDEEelIrxp+FE+U/p7ijcSYYEEHoRSh/Ka8ncMcf61o/IkV9KYx+ljzD7GtZ4a+LtndcsWsQmFunix7j9xU9YakpjNNGuw+WJm9BgUicO4ptZatY6jYxvp11FcIdyUbOPqO1KowG+aUNP/Z';
+  const UI = {
+    en:{ open:'Need help?', title:'Help assistant', sub:'Automatic help — the answers come from a guide written for this application. It is not a person, and what you type stays on this page.',
+      hello:'Hello! Ask me how to do something in this application — for example “how do I change the roof?”. Pick a topic below or type your question.',
+      ph:'Ask how to do something…', send:'Send', close:'Close', none:'I did not find that in the guide.', tryOne:'You could try one of these topics:', teacher:'If it is still unclear, ask your teacher.',
+      go:'Go to', here:'What can I do here?', setup:'the first screen', topics:'Topics', thisTab:'This tab', you:'You', nothing:'Nothing to ask yet?', more:'Other topics' },
+    pt:{ open:'Precisa de ajuda?', title:'Assistente de ajuda', sub:'Ajuda automática — as respostas vêm de um guia escrito para esta aplicação. Não é uma pessoa, e o que escreve fica nesta página.',
+      hello:'Olá! Pergunte-me como se faz alguma coisa nesta aplicação — por exemplo «como mudo o telhado?». Escolha um tema abaixo ou escreva a sua pergunta.',
+      ph:'Pergunte como se faz…', send:'Enviar', close:'Fechar', none:'Não encontrei isso no guia.', tryOne:'Pode experimentar um destes temas:', teacher:'Se ainda não estiver claro, pergunte ao seu professor.',
+      go:'Ir para', here:'O que posso fazer aqui?', setup:'o primeiro ecrã', topics:'Temas', thisTab:'Este separador', you:'Você', nothing:'Nada para perguntar?', more:'Outros temas' }
+  };
+  const lg = () => (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'pt';
+  const U = k => UI[lg()][k];
+  const STOP = new Set('a o as os um uma de da do das dos em no na nos nas e ou que para por com se como faco fazer posso pode quero queria the an of to in on and or how do i can you want it is my me this that what where casa house model modelo'.split(' '));
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const toks = s => norm(s).split(' ').filter(w => (w.length > 1 || /^[lthu]$/.test(w)) && !STOP.has(w));
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const tr = s => (typeof t === 'function' ? t(s) : s);
+  /* «Label» names a control: shown as the page shows it, in the page's language */
+  const lab = x => { if (lg() === 'en') return x; const y = tr(x); return y !== x ? y : (HELP_LAB[x] || x); };
+  const fmt = s => esc(s).replace(/«([^»]+)»/g, (m, x) => '<b>' + esc(lab(x.replace(/&amp;/g, '&'))) + '</b>');
+  const ctx = () => { const nav = document.getElementById('tabsNav'); if (!nav || nav.hidden) return 'setup';
+    const a = document.querySelector('#tablist .tab[aria-selected="true"]'); return a && a.id ? a.id.replace('tab-', '') : 'setup'; };
+  const hasTab = k => !!document.getElementById('tab-' + k);
+  const tabName = k => { const b = document.getElementById('tab-' + k); return b ? b.textContent.replace(/^\s*\d+\s*/, '').trim() : k; };
+  const IDX = HELP_KB.map(e => ({ e, w: new Set(toks(e.kw + ' ' + e.t.en + ' ' + e.t.pt)) }));
+  /* a word counts in full when it is the same or shares five letters with one of the entry's, and in part when it shares four of a shorter one */
+  const score = (q, it, here) => { let s = 0;
+    q.forEach(w => { let best = 0;
+      for (const h of it.w) { if (h === w) { best = 3; break; }
+        if (w.length >= 4 && h.length >= 4) { let c = 0; while (c < w.length && c < h.length && w[c] === h[c]) c++;
+          if (c >= 5) best = 3; else if (c >= 4 && (c === w.length || c === h.length)) best = Math.max(best, 2); } }
+      s += best; });
+    if (s > 0 && it.e.tabs && it.e.tabs.split(' ').indexOf(here) >= 0) s += 1; return s; };
+  const ask = (text) => { const q = toks(text), here = ctx();
+    if (!q.length) return [];
+    const r = IDX.map(it => ({ e: it.e, s: score(q, it, here) })).filter(x => x.s >= 3).sort((a, b) => b.s - a.s);
+    return r.length ? r.filter(x => x.s >= Math.max(3, r[0].s * 0.8)).slice(0, 2).map(x => x.e) : []; };
+
+  /* ---- the markup ---- */
+  const css = document.createElement('style');
+  css.textContent = '#aaHelp{position:fixed;right:18px;bottom:18px;z-index:70;font:13px/1.45 var(--sans,system-ui)}'
+    + '#aaHelpBtn{position:relative;display:block;width:60px;height:60px;padding:0;border:2px solid #fff;border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.28);animation:aaFloat 4.5s ease-in-out infinite}'
+    + '#aaHelpBtn img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}'
+    + '#aaHelpBtn .q{position:absolute;right:-4px;top:-4px;width:22px;height:22px;border-radius:50%;background:var(--c1,#2563EB);color:#fff;font:700 13px/22px var(--sans,system-ui);text-align:center;border:2px solid #fff}'
+    + '#aaHelpBtn:hover,#aaHelpBtn:focus-visible{box-shadow:0 4px 18px rgba(0,0,0,.38);outline:2px solid var(--c1,#2563EB);outline-offset:2px}'
+    + '#aaHelp.open #aaHelpBtn{animation:none}'
+    + '@keyframes aaFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}'
+    + '@media (prefers-reduced-motion:reduce){#aaHelpBtn{animation:none}}'
+    + '#aaHelpTip{position:absolute;right:68px;bottom:14px;white-space:nowrap;background:#fff;color:var(--ink,#14171a);border:1px solid var(--line,#e3e6e2);border-radius:14px;padding:6px 12px;box-shadow:0 2px 10px rgba(0,0,0,.14);font-weight:600}'
+    + '#aaHelpTip[hidden]{display:none}'
+    + '#aaHelpPanel{position:absolute;right:0;bottom:72px;width:min(380px,calc(100vw - 24px));height:min(540px,calc(100vh - 110px));display:flex;flex-direction:column;background:#fff;border:1px solid var(--line,#e3e6e2);border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.26);overflow:hidden}'
+    + '#aaHelpPanel[hidden]{display:none}'
+    + '#aaHelpPanel .hd{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line,#e3e6e2);background:var(--wash,#fafbf9)}'
+    + '#aaHelpPanel .hd img{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:0 0 auto}'
+    + '#aaHelpPanel .hd b{display:block;font-size:14px}#aaHelpPanel .hd span{display:block;font-size:11px;color:var(--muted,#7b838b);line-height:1.3}'
+    + '#aaHelpPanel .hd button{margin-left:auto;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--muted,#7b838b);padding:4px 6px;border-radius:6px}'
+    + '#aaHelpPanel .hd button:hover{background:var(--line2,#f0f2ee)}'
+    + '#aaHelpLog{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}'
+    + '#aaHelpLog .m{max-width:92%;padding:8px 11px;border-radius:12px;background:var(--line2,#f0f2ee)}'
+    + '#aaHelpLog .m.u{align-self:flex-end;background:var(--c1,#2563EB);color:#fff}'
+    + '#aaHelpLog .m h6{margin:0 0 4px;font-size:13px}#aaHelpLog .m ol{margin:4px 0 0;padding-left:18px}#aaHelpLog .m li{margin:3px 0}'
+    + '#aaHelpLog .m .go{display:inline-block;margin:6px 6px 0 0;padding:3px 10px;border:1px solid var(--c1,#2563EB);border-radius:12px;background:#fff;color:var(--c1,#2563EB);font:600 12px var(--sans,system-ui);cursor:pointer}'
+    + '#aaHelpLog .m .go:hover{background:var(--c1,#2563EB);color:#fff}'
+    + '#aaHelpChips{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px}'
+    + '#aaHelpChips button{border:1px solid var(--line,#e3e6e2);background:#fff;border-radius:14px;padding:4px 10px;font:12px var(--sans,system-ui);cursor:pointer;color:var(--ink2,#3d444b)}'
+    + '#aaHelpChips button:hover{border-color:var(--c1,#2563EB);color:var(--c1,#2563EB)}'
+    + '#aaHelpForm{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line,#e3e6e2)}'
+    + '#aaHelpForm input{flex:1;min-width:0;border:1px solid var(--line,#e3e6e2);border-radius:8px;padding:7px 10px;font:13px var(--sans,system-ui)}'
+    + '#aaHelpForm button{border:0;border-radius:8px;background:var(--ink,#14171a);color:#fff;padding:0 14px;font:600 13px var(--sans,system-ui);cursor:pointer}'
+    + '@media print{#aaHelp{display:none}}';
+  document.head.appendChild(css);
+  const box = document.createElement('div'); box.id = 'aaHelp';
+  box.innerHTML = '<div id="aaHelpTip" hidden></div>'
+    + '<div id="aaHelpPanel" role="dialog" aria-modal="false" hidden><div class="hd"><img alt="" src="' + AV + '"><div><b></b><span></span></div><button type="button" class="x"></button></div>'
+    + '<div id="aaHelpLog" role="log" aria-live="polite"></div><div id="aaHelpChips"></div>'
+    + '<form id="aaHelpForm" autocomplete="off"><input type="text" id="aaHelpIn" maxlength="200"><button type="submit"></button></form></div>'
+    + '<button type="button" id="aaHelpBtn" aria-expanded="false" aria-controls="aaHelpPanel"><img alt="" src="' + AV + '"><span class="q" aria-hidden="true">?</span></button>';
+  document.body.appendChild(box);
+  const $h = s => box.querySelector(s), panel = $h('#aaHelpPanel'), btn = $h('#aaHelpBtn'), log = $h('#aaHelpLog'), chips = $h('#aaHelpChips'), inp = $h('#aaHelpIn'), tip = $h('#aaHelpTip');
+  let greeted = false;
+
+  const labels = () => { btn.setAttribute('aria-label', U('open')); $h('.hd b').textContent = U('title'); $h('.hd span').textContent = U('sub');
+    const x = $h('.hd .x'); x.textContent = '×'; x.setAttribute('aria-label', U('close')); x.title = U('close');
+    inp.placeholder = U('ph'); inp.setAttribute('aria-label', U('ph')); $h('#aaHelpForm button').textContent = U('send'); tip.textContent = U('open'); };
+  const add = (cls, html) => { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+  /* an answer is read from its title, not from its last line */
+  const toTop = d => { log.scrollTop = Math.max(0, d.offsetTop - 8); };
+  const goTo = k => { const b = document.getElementById('tab-' + k); if (b) { b.click(); window.scrollTo({ top:0, behavior:'smooth' }); if (window.innerWidth < 760) close(); } };
+  const answer = e => { const L = lg(), here = ctx(), gos = (e.go || '').split(' ').filter(k => k && hasTab(k) && k !== here);
+    const d = add('a', '<h6>' + esc(e.t[L]) + '</h6><ol>' + e.s[L].map(x => '<li>' + fmt(x) + '</li>').join('') + '</ol>');
+    gos.forEach(k => { const g = document.createElement('button'); g.type = 'button'; g.className = 'go'; g.textContent = U('go') + ' ' + tabName(k) + ' →'; g.onclick = () => goTo(k); d.appendChild(g); }); toTop(d); };
+  const thisTab = () => { const k = ctx(); if (k === 'setup') { const e = HELP_KB.find(x => x.id === 'start'); if (e) answer(e); return; }
+    const pg = document.getElementById('page-' + k), h = pg && pg.querySelector('.pagehead'); if (!h) return;
+    const p = h.querySelector('p'); const d = add('a', '<h6>' + esc(U('thisTab')) + ' — ' + esc(tabName(k)) + '</h6>' + (p ? '<p style="margin:0">' + esc(p.textContent) + '</p>' : '')); toTop(d); };
+  const showChips = (list, extra) => { chips.innerHTML = '';
+    const mk = (txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.onclick = fn; chips.appendChild(b); };
+    mk(U('here'), () => { add('u', esc(U('here'))); thisTab(); });
+    list.slice(0, extra || 4).forEach(e => mk(e.t[lg()], () => { add('u', esc(e.t[lg()])); answer(e); })); };
+  const suggest = () => { const here = ctx(), L = HELP_KB.filter(e => (e.tabs || '').split(' ').indexOf(here) >= 0), rest = here === 'setup' ? [] : HELP_KB.filter(e => L.indexOf(e) < 0 && !e.tabs);
+    showChips(L.concat(rest), 5); };
+  const handle = text => { text = text.trim(); if (!text) return; add('u', esc(text));
+    const r = ask(text);
+    if (r.length) { r.forEach(answer); suggest(); }
+    else { const d = add('a', esc(U('none')) + '<br>' + esc(U('teacher')) + '<br><b>' + esc(U('tryOne')) + '</b>'); suggest(); toTop(d); } };
+  function open() { panel.hidden = false; box.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); tip.hidden = true; labels();
+    if (!greeted) { greeted = true; add('a', esc(U('hello'))); }
+    suggest(); setTimeout(() => inp.focus(), 30); }
+  function close() { panel.hidden = true; box.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); btn.focus(); }
+  btn.onclick = () => panel.hidden ? open() : close();
+  $h('.hd .x').onclick = close;
+  box.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Escape' && !panel.hidden) close(); });
+  box.addEventListener('keyup', ev => ev.stopPropagation());
+  $h('#aaHelpForm').addEventListener('submit', ev => { ev.preventDefault(); const v = inp.value; inp.value = ''; handle(v); });
+  document.querySelectorAll('.langsel button').forEach(b => b.addEventListener('click', () => setTimeout(() => { labels(); if (!panel.hidden) suggest(); }, 60)));
+  labels();
+  /* a first-time nudge, once per browser */
+  try { if (!localStorage.getItem('aaHelpSeen')) { setTimeout(() => { if (panel.hidden) { tip.hidden = false; setTimeout(() => { tip.hidden = true; }, 9000); } try { localStorage.setItem('aaHelpSeen', '1'); } catch (e) {} }, 2500); } } catch (e) {}
+  window.AA_HELP = { open, close, ask, kb:HELP_KB, lab };
 })();
 </script>
 </body>
