@@ -983,7 +983,7 @@ const L_MAX = 50;
 const APP = {
   name:        'Architecture Advisor PT',
   tag:         'AA PT',
-  version:     '1.221.0',
+  version:     '1.221.1',
   author:      'Nuno Dinis Cortiços',
   institution: 'Lisbon School of Architecture, Universidade de Lisboa',
   builtWith:   'Claude Opus 5 (Anthropic)',
@@ -32518,11 +32518,17 @@ function initSetup() {
      (#study=…, never sent to a server) and reopens here; the address is
      cleaned at once so a reload starts clean */
   setTimeout(() => {
-    const hm = /^#study=(.+)$/.exec(location.hash || '');
-    if (!hm) return;
+    const hm = /^#study=(.+)$/.exec(location.hash || ''), rt = /^#return$/.test(location.hash || '');
+    if (!hm && !rt) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     let o = null;
-    try { o = JSON.parse(decodeURIComponent(hm[1])); } catch (e) { o = null; }
+    if (rt) {
+      /* the study Construction Advisor left in the shared cache; read once, then cleared */
+      try { o = JSON.parse(localStorage.getItem('arca-return-study') || 'null'); localStorage.removeItem('arca-return-study'); } catch (e) { o = null; }
+      if (!o) { try { const h = JSON.parse(localStorage.getItem('arca-handoff-construction') || 'null'); o = h && h.payload && h.payload.meta && h.payload.meta.study || null; } catch (e) { o = null; } }
+    } else {
+      try { o = JSON.parse(decodeURIComponent(hm[1])); } catch (e) { o = null; }
+    }
     if (o) openStudy(o); else toast(t('The study in the address could not be read'));
   }, 0);
 
