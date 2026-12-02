@@ -983,7 +983,7 @@ const L_MAX = 50;
 const APP = {
   name:        'Architecture Advisor PT',
   tag:         'AA PT',
-  version:     '1.221.1',
+  version:     '1.221.2',
   author:      'Nuno Dinis Cortiços',
   institution: 'Lisbon School of Architecture, Universidade de Lisboa',
   builtWith:   'Claude Opus 5 (Anthropic)',
@@ -8232,22 +8232,26 @@ function buildEnvironment(host) {
   const winLbl = lat < 0 ? 'Winter half-year (Apr–Sep)' : 'Winter half-year (Oct–Mar)';
   makePanel(lower, {
     title: 'Direct-sun hours on each facade',
-    note: 'Unobstructed vertical facades and the horizontal plane over the whole year, split by half-year; inside the horizontal bars, its clear-sky irradiation in kWh/m²',
+    note: 'Unobstructed vertical facades and the horizontal plane over the whole year, split by half-year; the horizontal plane is read on the right axis in clear-sky irradiation, kWh/m², with its hours of sun above the bars',
     aspect: 1.9,
     render(ctx, W, H) {
-      const yMaxB = niceDomain(0, Math.max.apply(null, FS.annual.concat([FS.hz.winter + FS.hz.summer])) * 1.02, 5, 0)[1];
-      const P = plotRect(48, 12, W - 48 - 10, H - 12 - 44, -0.6, 8.6, 0, yMaxB);
+      /* the eight facades are hours of direct sun (left axis); the horizontal plane is set apart and read in
+         clear-sky irradiation, kWh/m² (right axis), so its bars are in proportion to the numbers they carry */
+      const yMaxB = niceDomain(0, Math.max.apply(null, FS.annual) * 1.02, 5, 0)[1];
+      const yMaxK = niceDomain(0, Math.max(FS.hz.kwhW, FS.hz.kwhS) * 1.05, 4, 0)[1] || 1, kTk = niceTicks(0, yMaxK, 4);
+      const P = plotRect(48, 12, W - 48 - 50, H - 12 - 44, -0.6, 8.6, 0, yMaxB);
       drawAxes(ctx, P, { xTicks:[0,1,2,3,4,5,6,7,8], xFmt:i => i < 8 ? COMPASS8[i] : t('Horiz.'), yLabel:'Hours per year', yCount:4 });
       const gw = P.w / 9, bw = Math.min(26, gw * 0.26);
-      /* the horizontal plane, set apart from the eight facades, with its irradiation per half-year */
       ctx.save(); ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(P.sx(7.5), P.y); ctx.lineTo(P.sx(7.5), P.y + P.h); ctx.stroke(); ctx.restore();
-      { const cx = P.sx(8), wv = FS.hz.winter, sv = FS.hz.summer;
-        ctx.fillStyle = '#2563EB'; const y1 = P.sy(wv); ctx.fillRect(cx - bw - 1.5, y1, bw, P.y + P.h - y1);
-        ctx.fillStyle = '#D97706'; const y2 = P.sy(sv); ctx.fillRect(cx + 1.5, y2, bw, P.y + P.h - y2);
-        label(ctx, fmt(wv + sv, 0), cx, Math.min(y1, y2) - 5, CH.ink2, FM(9), 'center', 'middle');
-        label(ctx, fmt(FS.hz.kwhW, 0), cx - bw / 2 - 1.5, y1 + 10, '#fff', FM(8), 'center', 'middle');
-        label(ctx, fmt(FS.hz.kwhS, 0), cx + bw / 2 + 1.5, y2 + 10, '#fff', FM(8), 'center', 'middle');
-        label(ctx, 'kWh/m²', cx, P.y + P.h - 8, '#fff', FM(7), 'center', 'middle'); }
+      { const cx = P.sx(8), ky = v => P.y + P.h - v / yMaxK * P.h, wv = FS.hz.kwhW, sv = FS.hz.kwhS;
+        ctx.fillStyle = '#2563EB'; const y1 = ky(wv); ctx.fillRect(cx - bw - 1.5, y1, bw, P.y + P.h - y1);
+        ctx.fillStyle = '#D97706'; const y2 = ky(sv); ctx.fillRect(cx + 1.5, y2, bw, P.y + P.h - y2);
+        label(ctx, fmt(wv, 0), cx - bw / 2 - 1.5, y1 - 6, CH.ink2, FM(9), 'center', 'middle');
+        label(ctx, fmt(sv, 0), cx + bw / 2 + 1.5, y2 - 6, CH.ink2, FM(9), 'center', 'middle');
+        label(ctx, fmt(FS.hz.winter + FS.hz.summer, 0) + ' h', cx, P.y - 1, CH.muted, FM(8), 'center', 'middle');
+        for (const v of kTk.ticks) label(ctx, fmt(v, 0), P.x + P.w + 6, ky(v), CH.muted, FM(9), 'left', 'middle');
+        ctx.save(); ctx.translate(P.x + P.w + 42, P.y + P.h / 2); ctx.rotate(Math.PI / 2);
+        label(ctx, t('kWh/m² per year'), 0, 0, CH.ink2, F(10, '600'), 'center', 'middle'); ctx.restore(); }
       for (let f = 0; f < 8; f++) {
         const cx = P.sx(f), wv = FS.winter[f], sv = FS.summer[f];
         ctx.fillStyle = '#2563EB'; const y1 = P.sy(wv); ctx.fillRect(cx - bw - 1.5, y1, bw, P.y + P.h - y1);
@@ -33454,14 +33458,15 @@ Object.assign(PT, {
   "Altitude against azimuth at the solstices and the equinox; dots mark solar noon":
     "Altura contra azimute nos solstícios e no equinócio; os pontos marcam o meio-dia solar",
   "Direct-sun hours on each facade": "Horas de sol directo em cada fachada",
-  "Unobstructed vertical facades and the horizontal plane over the whole year, split by half-year; inside the horizontal bars, its clear-sky irradiation in kWh/m²":
-    "Fachadas verticais sem obstruções e o plano horizontal ao longo de todo o ano, por semestre; dentro das barras do plano horizontal, a sua radiação de céu limpo em kWh/m²",
+  "Unobstructed vertical facades and the horizontal plane over the whole year, split by half-year; the horizontal plane is read on the right axis in clear-sky irradiation, kWh/m², with its hours of sun above the bars":
+    "Fachadas verticais sem obstruções e o plano horizontal ao longo de todo o ano, por semestre; o plano horizontal lê-se no eixo da direita, em radiação de céu limpo (kWh/m²), com as suas horas de sol por cima das barras",
   "Horiz.": "Horiz.",
   "Summer half-year (Oct–Mar)": "Semestre de Verão (Out–Mar)",
   "Summer half-year (Apr–Sep)": "Semestre de Verão (Abr–Set)",
   "Winter half-year (Apr–Sep)": "Semestre de Inverno (Abr–Set)",
   "Winter half-year (Oct–Mar)": "Semestre de Inverno (Out–Mar)",
   "Hours per year": "Horas por ano",
+  "kWh/m² per year": "kWh/m² por ano",
   "Altitude, °": "Altura, °",
   "The recommendation for this site": "A recomendação para este local",
   "What to do with each facade": "O que fazer com cada fachada",
