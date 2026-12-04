@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AA PT—Bioclimatic Design</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23000'/%3E%3Ctext x='24' y='43' font-family='Helvetica, Arial, sans-serif' font-size='26' font-weight='700' fill='%230EA64E' text-anchor='middle'%3EA%3C/text%3E%3Ctext x='40' y='43' font-family='Helvetica, Arial, sans-serif' font-size='26' font-weight='700' fill='%23E23A3A' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect rx='112' fill='%23000'/%3E%3Cpath d='M98.0 360.0 V242.0 L160.0 150.0 L222.0 242.0 V360.0' fill='none' stroke='%230EA64E' stroke-width='30' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M88.0 242.0 H232.0' stroke='%230EA64E' stroke-width='30' stroke-linecap='round'/%3E%3Cpath d='M290.0 360.0 V242.0 L352.0 150.0 L414.0 242.0 V360.0' fill='none' stroke='%23E23A3A' stroke-width='30' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M280.0 242.0 H424.0' stroke='%23E23A3A' stroke-width='30' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AA PT">
 <style>
 :root{
   --bg:#ffffff;
@@ -620,6 +625,7 @@ details.more[open] > summary{color:var(--ink)}
       <span class="meta" id="chipMeta"></span>
       <button class="btn" id="btnReload" data-t="btnReload">Change the site</button>
     </div>
+    <button class="btn" id="btnInstall" data-t="btnInstall" style="display:none" title="Install this application on this computer or phone">Install app</button>
     <div class="langsel" id="langsel" role="group" aria-label="Language / Idioma">
       <button type="button" data-lang="en" aria-pressed="true" title="English">EN</button>
       <button type="button" data-lang="pt" aria-pressed="false" title="Português">PT</button>
@@ -905,6 +911,7 @@ details.more[open] > summary{color:var(--ink)}
         <span class="appname">Architecture Advisor PT</span><span class="ver" id="footVer">v1.106.0</span>
         <p class="tag" data-t="footTag">A bioclimatic design advisor for architecture students, written for the
            decisions that are made before a regulation has anything to say about them.</p>
+        <p class="tag" data-t="footInstall">To use it as an app: in Chrome or Edge, the install icon in the address bar; on Android, menu ⋮ → Install app; on iPhone or iPad, Safari → Share → Add to Home Screen.</p>
       </div>
       <div>
         <h5 data-t="footAuthor">Author</h5>
@@ -983,7 +990,7 @@ const L_MAX = 50;
 const APP = {
   name:        'Architecture Advisor PT',
   tag:         'AA PT',
-  version:     '1.221.4',
+  version:     '1.222.0',
   author:      'Nuno Dinis Cortiços',
   institution: 'Lisbon School of Architecture, Universidade de Lisboa',
   builtWith:   'Claude Opus 5 (Anthropic)',
@@ -32883,6 +32890,8 @@ $$('#langsel button').forEach(b =>
 Object.assign(STATIC_PT, {
   brandsub: 'Desenho Bioclimático',
   btnReload: 'Mudar de local',
+  btnInstall: "Instalar app",
+  footInstall: "Para a usar como app: no Chrome ou no Edge, o ícone de instalação na barra de endereço; no Android, menu ⋮ → Instalar app; no iPhone ou iPad, Safari → Partilhar → Adicionar ao ecrã principal.",
   setupTitle: 'Onde vai construir, e em que clima?',
   setupBody: 'Esta aplicação não aplica nenhum limite regulamentar. Trabalha a partir da posição do edifício e do clima em que essa posição se encontra, classificado por <b>Köppen–Geiger</b>, porque é essa a classificação com que a literatura de projecto está escrita — e, em Portugal, situado nas <b>zonas climáticas do SCE</b> de Inverno e de Verão, a leitura que o próprio regulamento faz do território. Indique o lugar, as suas coordenadas e a altitude, e depois introduza as normais mensais da estação mais próxima. O que se segue é orientação, compacidade, cobertura, envidraçado, sombreamento, a organização da planta e o movimento do ar — as decisões que se tomam antes de lhes poder ser aplicado qualquer limite.',
   fldConc: 'Lugar',
@@ -34994,6 +35003,18 @@ const HELP_KB = [
   /* a first-time nudge, once per browser */
   try { if (!localStorage.getItem('aaHelpSeen')) { setTimeout(() => { if (panel.hidden) { tip.hidden = false; setTimeout(() => { tip.hidden = true; }, 9000); } try { localStorage.setItem('aaHelpSeen', '1'); } catch (e) {} }, 2500); } } catch (e) {}
   window.AA_HELP = { open, close, ask, kb:HELP_KB, lab };
+})();
+</script>
+<script>
+/* Installed as an app: the service worker keeps a copy for offline use, and the
+   header shows «Install app» whenever the browser offers to install it. */
+(() => {
+  if (!('serviceWorker' in navigator) || !(location.protocol === 'https:' || location.hostname === 'localhost')) return;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const b = document.getElementById('btnInstall'); let ev = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; if (b) b.style.display = ''; });
+  window.addEventListener('appinstalled', () => { ev = null; if (b) b.style.display = 'none'; });
+  if (b) b.addEventListener('click', async () => { if (!ev) return; ev.prompt(); try { await ev.userChoice; } catch (e) {} ev = null; b.style.display = 'none'; });
 })();
 </script>
 </body>
