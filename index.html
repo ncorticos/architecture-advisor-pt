@@ -990,7 +990,7 @@ const L_MAX = 50;
 const APP = {
   name:        'Architecture Advisor PT',
   tag:         'AA PT',
-  version:     '1.222.0',
+  version:     '1.223.0',
   author:      'Nuno Dinis Cortiços',
   institution: 'Lisbon School of Architecture, Universidade de Lisboa',
   builtWith:   'Claude Opus 5 (Anthropic)',
@@ -26348,6 +26348,11 @@ function vmCutSVG(vm, rooms, w, k, only) {
           const go = b.go; b.go = () => { go(); const T = ax === bx ? [[px0 - pt, py0], [px0 + pt, py0], [px0 + pt, py1], [px0 - pt, py1]] : [[px0, py0 - pt], [px1, py0 - pt], [px1, py0 + pt], [px0, py0 + pt]]; draw(ell(T, hh + 0.002), '#4A443D', { n:[0, 0, 1], flat:true, sw:0.01, st:'#4A443D' }); };
           U.push(b); } });
       if (!q.wc || !VM_WC[q.wc]) return;
+      /* the kit laid out in the room's own frame, then turned onto the plan with it (q.rot) */
+      const box0 = box, draw0 = draw; { const WM = vmWcMap(q), mp = WM.P, x0 = -WM.lw / 2, x1 = WM.lw / 2, y1 = WM.ld / 2;
+      const nrm = (a, b) => { const m0 = mp(0, 0), m1 = mp(a, b); return [m1[0] - m0[0], m1[1] - m0[1], 0]; };
+      const box = (ax, ay, bx, by, ...r) => { const p = mp(ax, ay), p2 = mp(bx, by); return box0(Math.min(p[0], p2[0]), Math.min(p[1], p2[1]), Math.max(p[0], p2[0]), Math.max(p[1], p2[1]), ...r); };
+      const draw = (P, ...r) => draw0(P.map(p => { const m = mp(p[0], p[1]); return [m[0], m[1], p[2]]; }), ...r);
       const W = '#FAFAF8', wx = x0 + 0.1, bx = x0 + 0.65;
       /* WC: the cistern against the wall, the bowl before it, the seat on top */
       U.push(box(wx, y1 - 0.18, wx + 0.38, y1, zf, zf + 0.8, W));
@@ -26358,9 +26363,10 @@ function vmCutSVG(vm, rooms, w, k, only) {
       if (q.wc === 'shower') { const sx = x1 - 0.8;
         U.push(box(sx, y1 - 0.8, x1, y1, zf, zf + 0.06, W, () => { const c = [sx + 0.4, y1 - 0.4]; draw([[c[0] - 0.04, c[1] - 0.04, zf + 0.062], [c[0] + 0.04, c[1] - 0.04, zf + 0.062], [c[0] + 0.04, c[1] + 0.04, zf + 0.062], [c[0] - 0.04, c[1] + 0.04, zf + 0.062]], '#7F8C90', { n:[0, 0, 1], flat:true, sw:0.01 }); }));
         /* its glass screen on the open side */
-        U.push({ k:fxy([[sx, y1 - 0.8, 0], [sx, y1, 0]].map(RT)) + 0.01, go:() => draw([[sx, y1 - 0.8, zf + 0.06], [sx, y1 - 0.25, zf + 0.06], [sx, y1 - 0.25, zf + 1.9 > zc ? zc : zf + 1.9], [sx, y1 - 0.8, zf + 1.9 > zc ? zc : zf + 1.9]], 'rgba(170,205,220,.35)', { n:[-1, 0, 0], flat:true, st:'rgba(90,130,150,.6)', sw:0.012 }) }); }
-      if (q.wc === 'bath') { const ax = x1 - 0.7, ay = y1 - Math.min(1.7, q.d);
+        U.push({ k:fxy([[sx, y1 - 0.8, 0], [sx, y1, 0]].map(p => { const m = mp(p[0], p[1]); return RT([m[0], m[1], p[2]]); })) + 0.01, go:() => draw([[sx, y1 - 0.8, zf + 0.06], [sx, y1 - 0.25, zf + 0.06], [sx, y1 - 0.25, zf + 1.9 > zc ? zc : zf + 1.9], [sx, y1 - 0.8, zf + 1.9 > zc ? zc : zf + 1.9]], 'rgba(170,205,220,.35)', { n:nrm(-1, 0), flat:true, st:'rgba(90,130,150,.6)', sw:0.012 }) }); }
+      if (q.wc === 'bath') { const ax = x1 - 0.7, ay = y1 - Math.min(1.7, WM.ld);
         U.push(box(ax, ay, x1, y1, zf, zf + 0.55, W, () => { const r = 0.08, T = [[ax + r, ay + r], [x1 - r, ay + r], [x1 - r, y1 - r], [ax + r, y1 - r]]; draw(ell(T, zf + 0.552), '#C9D3D6', { n:[0, 0, 1], flat:true, sw:0.012 }); })); }
+      }
     } }
   function frame() {
   if (!all.length) return '<svg xmlns="http://www.w3.org/2000/svg" class="vmiso"></svg>';
@@ -26382,17 +26388,24 @@ const VM_WC = {
 /** The fittings of a bathroom room on the plan, in its own corner of the plan transform P (s px per m):
     the WC and the basin along its north wall from the west, the shower tray in the north-east
     corner or the bath along the east wall. */
-function vmWcSVG(q, P, s) {
-  const o = [], x0 = q.x - q.w / 2, y1 = q.y + q.d / 2, x1 = q.x + q.w / 2, y0 = q.y - q.d / 2, st = ' fill="#FFFFFF" stroke="#5F7F8C" stroke-width="1" pointer-events="none"';
+/** A bathroom's frame: its kit is laid out with the wall row along the local north side; q.rot turns it a quarter at a time.
+    lw, ld: the room's size in that frame; P(a, b): a local point (from the room's centre) on the plan. */
+function vmWcMap(q) { const r = (((q.rot | 0) % 4) + 4) % 4, lw = r % 2 ? q.d : q.w, ld = r % 2 ? q.w : q.d;
+  const f = (a, b) => r === 0 ? [a, b] : r === 1 ? [b, -a] : r === 2 ? [-a, -b] : [-b, a];
+  return { r, lw, ld, P:(a, b) => { const m = f(a, b); return [q.x + m[0], q.y + m[1]]; } }; }
+function vmWcSVG(q, P0, s) {
+  /* drawn in the room's own frame (wall row north, WC west), then turned by q.rot quarter turns onto the plan */
+  const WM = vmWcMap(q), P = (a, b) => P0(...WM.P(a, b)), sw = WM.r % 2;
+  const o = [], x0 = -WM.lw / 2, y1 = WM.ld / 2, x1 = WM.lw / 2, y0 = -WM.ld / 2, st = ' fill="#FFFFFF" stroke="#5F7F8C" stroke-width="1" pointer-events="none"';
   const R = (ax, ay, bx, by, rx) => { const a = P(ax, ay), b = P(bx, by); o.push('<rect x="' + Math.min(+a[0], +b[0]) + '" y="' + Math.min(+a[1], +b[1]) + '" width="' + Math.abs(b[0] - a[0]).toFixed(1) + '" height="' + Math.abs(b[1] - a[1]).toFixed(1) + '" rx="' + ((rx || 0) * s).toFixed(1) + '"' + st + '/>'); };
-  const E = (cx, cy, rx, ry) => { const c = P(cx, cy); o.push('<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + (rx * s).toFixed(1) + '" ry="' + (ry * s).toFixed(1) + '"' + st + '/>'); };
+  const E = (cx, cy, rx0, ry0) => { const c = P(cx, cy), rx = sw ? ry0 : rx0, ry = sw ? rx0 : ry0; o.push('<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + (rx * s).toFixed(1) + '" ry="' + (ry * s).toFixed(1) + '"' + st + '/>'); };
   const L = (ax, ay, bx, by) => { const a = P(ax, ay), b = P(bx, by); o.push('<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="#5F7F8C" stroke-width="0.8" pointer-events="none"/>'); };
   /* WC: cistern against the wall, the bowl before it */
   const wx = x0 + 0.1; R(wx, y1, wx + 0.38, y1 - 0.18, 0.03); E(wx + 0.19, y1 - 0.18 - 0.24, 0.18, 0.24);
   /* basin: the counter edge and its bowl */
   const bx = x0 + 0.65; R(bx, y1, bx + 0.55, y1 - 0.45, 0.06); E(bx + 0.275, y1 - 0.24, 0.2, 0.15);
   if (q.wc === 'shower') { const sx = x1 - 0.8; R(sx, y1, x1, y1 - 0.8); L(sx, y1, x1, y1 - 0.8); L(x1, y1, sx, y1 - 0.8); E(sx + 0.4, y1 - 0.4, 0.04, 0.04); }
-  if (q.wc === 'bath') { const ax = x1 - 0.7, ay = y1 - Math.min(1.7, q.d); R(ax, y1, x1, ay, 0.04); R(ax + 0.07, y1 - 0.07, x1 - 0.07, ay + 0.07, 0.25); E(ax + 0.35, y1 - 0.2, 0.03, 0.03); }
+  if (q.wc === 'bath') { const ax = x1 - 0.7, ay = y1 - Math.min(1.7, WM.ld); R(ax, y1, x1, ay, 0.04); R(ax + 0.07, y1 - 0.07, x1 - 0.07, ay + 0.07, 0.25); E(ax + 0.35, y1 - 0.2, 0.03, 0.03); }
   return o.join('');
 }
 function vmPlanSVG(vm, w, opts) {
@@ -26504,8 +26517,9 @@ function vmPlanSVG(vm, w, opts) {
     if (q.wc && VM_WC[q.wc]) o.push(vmWcSVG(q, P, s));
     /* name and area kept inside their room: the type shrinks to the room's width and height */
     /* a bathroom's name sits in the floor left clear of its fittings: below the wall row, beside the bath */
-    const wcK = q.wc && VM_WC[q.wc], lx = wcK && q.wc === 'bath' ? q.x - 0.35 : q.x, ly = wcK ? (q.y - q.d / 2 + q.y + q.d / 2 - 0.7) / 2 : q.y;
-    const c = P(lx, ly), nm = VL(q.n), fs = Math.max(6, Math.min(10, (wcK && q.wc === 'bath' ? q.w - 0.7 : q.w) * s / Math.max(4, nm.length * 0.6), (wcK ? q.d - 0.7 : q.d) * s / 2.6));
+    const wcK = q.wc && VM_WC[q.wc], WM = wcK ? vmWcMap(q) : null, LP = WM ? WM.P(q.wc === 'bath' ? -0.35 : 0, -0.35) : [q.x, q.y], lx = LP[0], ly = LP[1];
+    const bt = WM && q.wc === 'bath' ? 0.7 : 0, aw = WM ? (WM.r % 2 ? q.w - 0.7 : q.w - bt) : q.w, ad = WM ? (WM.r % 2 ? q.d - bt : q.d - 0.7) : q.d;
+    const c = P(lx, ly), nm = VL(q.n), fs = Math.max(6, Math.min(10, aw * s / Math.max(4, nm.length * 0.6), ad * s / 2.6));
     o.push('<text x="' + c[0] + '" y="' + (+c[1] - fs * 0.15).toFixed(1) + '" font-size="' + fs.toFixed(1) + '" text-anchor="middle" fill="#2E4A42" font-family="sans-serif" pointer-events="none">' + nm.replace(/&/g, '&amp;') + '</text>');
     o.push('<text x="' + c[0] + '" y="' + (+c[1] + fs * 1.05).toFixed(1) + '" font-size="' + (fs * 0.9).toFixed(1) + '" text-anchor="middle" fill="#2E4A42" font-family="sans-serif" pointer-events="none">' + fmt(vmRoomArea(vm, q), 1) + ' m²</text>');
     const h2 = P(q.x + q.w / 2, q.y - q.d / 2); o.push('<rect data-roomsize="' + i + '" x="' + (+h2[0] - 5) + '" y="' + (+h2[1] - 5) + '" width="9" height="9" fill="#4E8A78" style="cursor:nwse-resize"/>'); });
@@ -26697,7 +26711,7 @@ function vmStyle() {
     + '.vmeld .x{float:right;border:none;background:none;color:var(--c2);cursor:pointer;font-size:12px}'
     + '.vmview{border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px;margin-bottom:12px}.vmview svg{max-width:100%;height:auto;display:block;margin:0 auto}'
     + '.vmviews2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:900px){.vmviews2{grid-template-columns:1fr}}'
-    + '.vmplans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}.vmplan1{border:1px solid transparent;border-radius:8px;padding:2px}.vmplan1.on{border-color:var(--c3)}.vmplan1 svg{width:100%;height:auto}'
+    + '.vmplans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}.vmplan1{border:1px solid transparent;border-radius:8px;padding:2px}.vmplan1.on{border-color:var(--c3)}.vmplan1 svg{width:100%;height:auto;touch-action:none}'
     + '.vmcap{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 4px;display:flex;gap:8px;align-items:center}'
     + '.vmcap select{font-size:11px}.vmok{color:#2F7D4F;font-weight:650}.vmno{color:#B4473F;font-weight:650}'
     + '.vmfind{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.vmfind input,.vmfind select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px}'
@@ -27739,7 +27753,16 @@ function buildModeller(host) {
       if (q.wc) { const sel = el('select', { title:VMT('Bathroom fittings', 'Equipamento da casa de banho'), style:'margin-top:3px;width:100%;font:inherit;font-size:12px',
           onchange:e => { if (!VM_WC[e.target.value]) return; q.wc = e.target.value; drawViews(); } });
         Object.keys(VM_WC).forEach(k => sel.appendChild(el('option', { value:k, text:VMT({ min:'basin + WC', shower:'basin, WC, shower', bath:'basin, WC, bath' }[k], { min:'lavatório + sanita', shower:'lavatório, sanita, duche', bath:'lavatório, sanita, banheira' }[k]), selected:q.wc === k ? 'selected' : null })));
-        td.appendChild(sel); }
+        td.appendChild(sel);
+        /* moved, turned, enlarged or reduced from the table as well as on the plan */
+        const ctl = td.appendChild(el('div', { style:'display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:3px;font-size:12px' }));
+        const num = (k, lab, ti) => ctl.appendChild(el('label', { text:lab, title:ti, style:'display:flex;gap:2px;align-items:center' })).appendChild(el('input', { type:'number', min:'1', max:'8', step:'0.05', value:String(+q[k].toFixed(2)), title:ti, style:'width:4.2em;font:inherit;font-size:12px',
+          onchange:e => { const x = parseFloat(String(e.target.value).replace(',', '.')); if (isFinite(x)) { q[k] = +Math.min(8, Math.max(1, x)).toFixed(2); drawViews(); } } }));
+        num('w', '↔', VMT('Width (m), east–west', 'Largura (m), nascente–poente')); num('d', '↕', VMT('Depth (m), north–south', 'Profundidade (m), norte–sul'));
+        const bt = (t, ti, fn) => ctl.appendChild(el('button', { type:'button', text:t, title:ti, style:'border:1px solid var(--line);background:none;border-radius:6px;padding:0 6px;cursor:pointer;font:inherit;font-size:12px', onclick:fn }));
+        bt('↻', VMT('Turn the bathroom 90° (its fittings go to another wall)', 'Rodar a casa de banho 90° (o equipamento passa para outra parede)'), () => { q.rot = ((q.rot | 0) + 1) % 4; const w = q.w; q.w = q.d; q.d = w; drawViews(); });
+        [['←', -1, 0], ['→', 1, 0], ['↑', 0, 1], ['↓', 0, -1]].forEach(([t, dx, dy]) => bt(t, VMT('Move 0.25 m (or pick it on the plan and use the arrow keys; Shift = 1 m)', 'Mover 0,25 m (ou clique nela na planta e use as setas do teclado; Shift = 1 m)'), () => { q.x = +(q.x + dx * 0.25).toFixed(3); q.y = +(q.y + dy * 0.25).toFixed(3); drawViews(); }));
+        }
       const last = tr.lastChild; if (last) last.appendChild(el('button', { type:'button', class:'vmdel', text:'✕', title:VMT('Remove this room', 'Apagar esta divisão'), style:'margin-left:6px;border:0;background:none;color:#9f2420;cursor:pointer;font:inherit', onclick:() => { R.V.rooms.splice(R.V.rooms.indexOf(q), 1); if (VM_ROOMSEL === q) VM_ROOMSEL = null; drawViews(); } })); });
     metBox.appendChild(rt);
     metBox.appendChild(el('p', { class:'hint', html:VMT('Click a room or an opening on the plan and press Delete to remove it, or use ✕ in the table. Rename a room in the table or by double-clicking it on the plan. <b>Casa de fora</b> is the Portuguese vernacular name of the entrance room — the room entered straight from outside, the house’s parlour and passage, with chests and cupboards and no fixed use, giving on the kitchen and the bedrooms (Inquérito à Arquitectura Popular). <b>Room</b> is a room of free use.',
@@ -27751,9 +27774,10 @@ function buildModeller(host) {
     [['Kitchen', 'Cozinha'], ['Bedroom', 'Quarto'], ['Casa de fora (entrance room)', 'Casa de fora (sala de entrada)'], ['Hall (sala)', 'Sala'], ['Store (loja)', 'Loja'], ['Byre (corte)', 'Corte'], ['Wine cellar', 'Adega'], ['Alcove', 'Alcova']].forEach(([en, pt]) => rb.appendChild(el('button', { type:'button', text:'+ ' + VMT(en, pt), onclick:() => addRoom(en, pt) })));
     /* the bathroom, in three kits, sized to hold its fittings */
     Object.keys(VM_WC).forEach(k => { const K = VM_WC[k]; rb.appendChild(el('button', { type:'button', text:'+ ' + VMT(K.en, K.pt), onclick:() => {
-      const v = vm().vols[0]; R.V.rooms.push({ n:{ en:'Bathroom', pt:'Casa de banho' }, x:v.x, y:v.y, w:K.w, d:K.d, fl:VM_ROOMFL, wc:k }); drawViews(); } })); });
+      const v = vm().vols[0]; R.V.rooms.push({ n:{ en:'Bathroom', pt:'Casa de banho' }, x:v.x, y:v.y, w:K.w, d:K.d, fl:VM_ROOMFL, wc:k }); VM_ROOMSEL = R.V.rooms[R.V.rooms.length - 1]; VM_OPSEL = null; drawViews(); } })); });
     rb.appendChild(el('p', { class:'hint', style:'margin:2px 0 4px', text:VMT('Each bathroom is drawn with its fittings and ≈ 0.6–0.7 m clear in front of each: an indicative layout, not a legal minimum — check the RGEU, and DL 163/2006 if it must be accessible (1.5 m turning circle). Change the kit in the table; see it in 3D with «Cut open» over the isometric.',
       'Cada casa de banho é desenhada com o equipamento e ≈ 0,6–0,7 m livres à frente de cada peça: uma organização indicativa, não um mínimo legal — confirme no RGEU, e no DL 163/2006 se tiver de ser acessível (círculo de rotação de 1,5 m). Mude o equipamento na tabela; veja-o em 3D com «Abrir em corte», sobre a isométrica.') }));
+    rb.appendChild(el('p', { class:'hint', style:'margin:2px 0 4px', text:VMT('Move a bathroom by dragging it on the plan, or click it and use the arrow keys (Shift = 1 m). Enlarge or reduce it with the square handle at its corner or with ↔ and ↕ in the table; ↻ turns it so its fittings stand on another wall.', 'Mova a casa de banho arrastando-a na planta, ou clique nela e use as setas do teclado (Shift = 1 m). Alargue-a ou reduza-a com o quadrado no canto ou com ↔ e ↕ na tabela; ↻ roda-a, pondo o equipamento noutra parede.') }));
     rb.appendChild(el('button', { type:'button', text:VMT('Remove the last room', 'Remover a última divisão'), onclick:() => { R.V.rooms.pop(); drawViews(); } }));
     rb.appendChild(el('button', { type:'button', text:VMT('Rooms of the type', 'Divisões do tipo'), onclick:() => { R.V.rooms = vmDefaultRooms(vm()); drawViews(); } }));
   }
@@ -27764,8 +27788,12 @@ function buildModeller(host) {
   window._vmSideResize = () => { if (document.body.contains(side)) alignSide(); }; window.addEventListener('resize', window._vmSideResize);
   /* Delete (or Backspace) removes the room picked on a plan, unless a field is being typed in */
   if (window._vmRoomKey) document.removeEventListener('keydown', window._vmRoomKey);
-  window._vmRoomKey = ev => { if ((!VM_ROOMSEL && !VM_OPSEL) || (ev.key !== 'Delete' && ev.key !== 'Backspace')) return; const tg = ev.target; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
+  window._vmRoomKey = ev => { if ((!VM_ROOMSEL && !VM_OPSEL) || (ev.key !== 'Delete' && ev.key !== 'Backspace' && !/^Arrow(Left|Right|Up|Down)$/.test(ev.key))) return; const tg = ev.target; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
     if (!document.body.contains(isoBox)) return;
+    /* the arrows move the room picked on the plan, 0.25 m a press (Shift: 1 m) */
+    if (/^Arrow/.test(ev.key)) { if (!VM_ROOMSEL) return; const q = VM_ROOMSEL, st = ev.shiftKey ? 1 : 0.25;
+      q.x = +(q.x + (ev.key === 'ArrowRight' ? st : ev.key === 'ArrowLeft' ? -st : 0)).toFixed(3); q.y = +(q.y + (ev.key === 'ArrowUp' ? st : ev.key === 'ArrowDown' ? -st : 0)).toFixed(3);
+      ev.preventDefault(); drawViews(); return; }
     if (VM_OPSEL) { let gone = false; vm().vols.forEach(v => VM_FACES.forEach(f => { const L2 = v.open[f] || [], j = L2.indexOf(VM_OPSEL); if (j >= 0) { L2.splice(j, 1); gone = true; } }));
       VM_OPSEL = null; if (gone) { ev.preventDefault(); drawEditor(); drawViews(); toast(VMT('Opening removed', 'Vão apagado')); } return; } const i = R.V.rooms.indexOf(VM_ROOMSEL); if (i < 0) return; ev.preventDefault(); R.V.rooms.splice(i, 1); VM_ROOMSEL = null; drawViews(); toast(VMT('Room removed', 'Divisão apagada')); };
   document.addEventListener('keydown', window._vmRoomKey);
