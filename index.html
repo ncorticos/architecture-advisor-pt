@@ -990,7 +990,7 @@ const L_MAX = 50;
 const APP = {
   name:        'Architecture Advisor PT',
   tag:         'AA PT',
-  version:     '1.223.0',
+  version:     '1.224.0',
   author:      'Nuno Dinis Cortiços',
   institution: 'Lisbon School of Architecture, Universidade de Lisboa',
   builtWith:   'Claude Opus 5 (Anthropic)',
@@ -20707,7 +20707,7 @@ function vernApply(scope) {
     /* the chimney the icon raises, as the place's own chimney, where the icon stands it */
     const CH = vmChimOf(R.type);
     if (ROOF.zones) ROOF.zones.forEach(z => { if (z.chim) delete z.chim; });
-    if (CH && ROOF.zones && ROOF.zones.length) {
+    if (CH && CH.kind !== 'flue' && ROOF.zones && ROOF.zones.length) {
       /* the same chimney as the icon and the modeller, as the Roof tab's family nearest its kind */
       const fam = { alg:'rendilhada', ale:'alentejana', rib:'arca', sal:'saloia', az:'maos', mad:'arca', esp:'granito', talha:'arca', box:'arca',
         gran:CH.wall === 'schist' ? 'xisto' : CH.wall === 'basalt' ? 'basalto' : 'granito' }[CH.kind] || chimneyOf(STATE.site);
@@ -23259,6 +23259,9 @@ function vIcon(key, size) {
   /** The chimney of its kind, standing where CH says, on the roof under it. */
   const drawChim = () => {
     const k = CH.kind, wc = k === 'gran' || k === 'esp' || m.chimney === 'stone' ? '#A39C8F' : m.paint ? '#ECE8E0' : wcAll;
+    if (k === 'flue') { const cx = L * CH.u, cy = Dd * CH.v, zb = roofZ(cx, cy) - 0.1, zt = zb + 1.0;
+      face([P(cx, cy, zb), P(cx + 0.2, cy, zb), P(cx + 0.2, cy, zt), P(cx, cy, zt)], '#5E6266', 0.02); face([P(cx + 0.2, cy, zb), P(cx + 0.2, cy + 0.2, zb), P(cx + 0.2, cy + 0.2, zt), P(cx + 0.2, cy, zt)], '#4A4E52', 0.02);
+      face([P(cx - 0.08, cy - 0.08, zt), P(cx + 0.28, cy - 0.08, zt), P(cx + 0.28, cy + 0.28, zt), P(cx - 0.08, cy + 0.28, zt)], '#3F4246', 0.02); return; }
     if (k === 'rib') {
       /* the Ribatejo chimney: a broad whitewashed stack rising from the front wall through the eave, past the ridge, under a thin cap */
       const cw = Math.min(1.5, L * 0.13), cx = L * CH.u, y0 = -0.32, y1 = 1.1, z0 = H - 0.5, zt = roofZ(cx, Dd / 2) + 1.1;
@@ -25132,13 +25135,18 @@ const VM_CHIM = {
     kind its place builds — or the type's own (Esposende's corner chimney, Felgar's jar top, Cercal's Alentejo stack) — and
     where it stands, u along the house west→east and v across it south→north, 0–1. */
 const VM_CHIM_OWN = { 'pt-esposende':{ kind:'esp', u:0.84, v:0.3, h:1.2 }, 'pt-tm-alpendrada':{ kind:'talha', u:0.7, v:0.5, h:0.6 }, 'pt-cercal':{ kind:'ale', u:0.3, v:0.3, h:1.5 } };
-function vmChimOf(k, wm) {
+function vmChimOf(k, wm, rmat) {
   const T = VERN_TYPES[k];
   if (!T || T.support || ['windmill', 'watermill'].indexOf(T.model.icon) >= 0) return null;
   const dr = typeof vDress === 'function' ? vDress(k) : null;
   if (!dr || !dr.chimney) return null;
   if (VM_CHIM_OWN[k]) return Object.assign({ t:'chimney', vol:0 }, VM_CHIM_OWN[k]);
   if (wm === undefined) wm = vmWallOf(T);
+  /* a house of timber alone has no masonry to bear a heavy chimney: the slim metal flue of its stove — none under thatch, where
+     the fire kept to a kitchen of its own */
+  if (wm === 'timber') { const rp = typeof T.model.render === 'function' ? T.model.render({ nuts:'' }) : T.model.render;
+    const thatch = rmat ? rmat === 'thatch' : /thatch|reed|straw/i.test((rp && rp.en) || '');
+    return thatch ? null : { t:'chimney', vol:0, kind:'flue', u:0.78, v:0.6, h:0.9, wall:wm }; }
   const m = T.model, dist = typeof vDist === 'function' ? vDist(k) : [], stone = ['stone', 'granite', 'schist', 'basalt'].indexOf(wm) >= 0;
   const kind = dist.indexOf('Faro') >= 0 ? 'alg' : dist.some(d => ['Beja', 'Évora', 'Portalegre', 'Setúbal'].indexOf(d) >= 0) ? 'ale' : dist.indexOf('Santarém') >= 0 ? 'rib'
     : dist[0] === 'Açores' ? 'az' : dist[0] === 'Madeira' ? 'mad' : m.chimney === 'stone' || stone ? 'gran' : dist.indexOf('Lisboa') >= 0 ? 'sal' : 'box';
@@ -25250,12 +25258,14 @@ function vmFromType(k) {
   if (T.support) { vm.geo = k; vm.vols = vm.vols.slice(0, 1); vm.row = { n:1 }; vm.els = []; vm.court.on = false; }
   /* the chimney as the icon draws it — or, where the smoke left through the tiles, none and the smoke instead */
   vm.els = vm.els.filter(e => e.t !== 'chimney');
-  const ch = vmChimOf(k, wm);
+  const ch = vmChimOf(k, vm.vols[0] ? vm.vols[0].wall.mat : wm, vm.vols[0] ? vm.vols[0].roof.mat : undefined);
   if (ch) { vm.els.push(ch); (VM_MORE_CHIMS[k] || []).forEach(u => vm.els.push(Object.assign({}, ch, { u }))); } else if (vmSmokeOf(k)) vm.smoke = true;
   vmFitOpenings(vm);
   /* a stair led to its door follows the door where the fit moved it */
   vm.els.forEach(e => { if (e.t === 'stair' && e.toDoor && vm.vols[e.vol || 0]) vmStairFit(vm.vols[e.vol || 0], e); });
-  /* and no door left behind a flight */
+  /* every stair ending at a door, and no door left behind a flight */
+  vmStairDoors(vm);
+  vmLintels(vm);
   vmDoorsOffStairs(vm);
   return vm;
 }
@@ -25324,15 +25334,15 @@ function vmDoorStepEls(vm) {
   if (vm.geo) return out;   // a support structure keeps its own form and its own way up
   (vm.vols || []).forEach((v, vi) => {
     const z0 = v.raise || 0;
-    /* a body raised past half a metre without piers stands on another one's roof (a mirante): its door is reached from inside */
-    if (!v || v.kind !== 'rect' || v._onTop || z0 < 0.12 || (z0 > 0.5 && !v.piers) || !v.open) return;
+    /* a body standing on another one's roof (a mirante): its door is reached from inside */
+    if (!v || v.kind !== 'rect' || vmOnTop(vm.vols || [], v) || z0 < 0.12 || !v.open) return;
     VM_FACES.forEach(f => {
       if (v._party && v._party[f]) return;
       const len = f === 'S' || f === 'N' ? v.L : v.D;
       (v.open[f] || []).filter(o => o.t === 'd' && !(o.fl > 0)).forEach(o => {
         const c = o.pos * len, mine = (vm.els || []).filter(e => (e.vol || 0) === vi && (e.face || 'S') === f);
         const served = mine.some(e => {
-          if (e.t === 'stair' && e.entry) { const u0 = (e.pos || 0) * len; return c >= u0 - 0.1 && c <= u0 + (e.w || 1.1) + 0.1; }
+          if (e.t === 'stair' && e.entry) { const Tg = vmStairTarget(vm, v, e); if (Tg) return c >= Tg.a - 0.1 && c <= Tg.b + 0.1; const u0 = (e.pos || 0) * len; return c >= u0 - 0.1 && c <= u0 + (e.w || 1.1) + 0.1; }
           if (e.t === 'alpendre' && e.deck !== false) { const w = Math.min(e.w || 6, v.L), u0 = (e.pos || 0.5) * len - w / 2; return c >= u0 && c <= u0 + w; }
           if (e.t === 'deck') return Math.abs((e.z || 0) - z0) < 0.3 && c >= (e.a || 0) && c <= (e.a || 0) + (e.w || 3);
           return false; });
@@ -25613,7 +25623,14 @@ function vmAllVols(vm) {
   const bb = vmBBox({ vols:vm.vols, row:{ n:1 } }), w = bb[2] - bb[0], out = [];
   /* the house studied (r = 0) stays where it is, in the middle of the row; the others alternate west and east of it */
   const off = r => r === 0 ? 0 : r % 2 ? -(r + 1) / 2 : r / 2, offs = Array.from({ length:n }, (_, r) => off(r));
-  for (let r = 0; r < n; r++) vm.vols.forEach((v, i) => out.push(Object.assign({}, v, { x:v.x + off(r) * w, _i:i, _r:r, _party:{ W:offs.indexOf(off(r) - 1) >= 0, E:offs.indexOf(off(r) + 1) >= 0 } })));
+  /* a face is a party wall only where it stands on the house's own side line and the neighbour has a body against it there, at
+     the same height — a mirante set back on the roof, or a lower body, keeps its walls */
+  const onW = v => Math.abs(v.x - v.L / 2 - bb[0]) < 0.05, onE = v => Math.abs(v.x + v.L / 2 - bb[2]) < 0.05;
+  const lap = (a, b) => Math.min(a.y + a.D / 2, b.y + b.D / 2) - Math.max(a.y - a.D / 2, b.y - b.D / 2) > 0.3
+    && Math.min((a.raise || 0) + vmH(a), (b.raise || 0) + vmH(b)) - Math.max(a.raise || 0, b.raise || 0) > 0.3;
+  const pW = v => v.kind === 'rect' && onW(v) && vm.vols.some(u => u.kind === 'rect' && onE(u) && lap(u, v));
+  const pE = v => v.kind === 'rect' && onE(v) && vm.vols.some(u => u.kind === 'rect' && onW(u) && lap(u, v));
+  for (let r = 0; r < n; r++) vm.vols.forEach((v, i) => out.push(Object.assign({}, v, { x:v.x + off(r) * w, _i:i, _r:r, _party:{ W:offs.indexOf(off(r) - 1) >= 0 && pW(v), E:offs.indexOf(off(r) + 1) >= 0 && pE(v) } })));
   return out;
 }
 function vmBBox(vm) {
@@ -25663,7 +25680,7 @@ function vmStairTurn(E) {
   if (E.along !== 'perp' && E.dir !== -1) E.dir = -1;
   else if (E.along !== 'perp') { E.along = 'perp'; E.dir = 1; }
   else { E.along = 'par'; E.dir = 1; }
-  E.toDoor = false;
+  E.toDoor = false; E.dirUser = E.along !== 'perp';
   toast(E.along === 'perp' ? VMT('Stair: straight out from the wall', 'Escada: perpendicular à parede') : E.dir === -1 ? VMT('Stair: along the wall, the other way', 'Escada: encostada à parede, para o outro lado') : VMT('Stair: along the wall', 'Escada: encostada à parede'));
 }
 /** An inside stair from one floor to the next: its outline, treads and the arrow up, in plan metres. rot 0–3 = it goes up toward
@@ -25738,6 +25755,18 @@ function vmRing(v, e, z, N) {
   if (v.kind === 'rect') return [[v.x - a, v.y - b, z], [v.x + a, v.y - b, z], [v.x + a, v.y + b, z], [v.x - a, v.y + b, z]];
   N = N || 28;
   return Array.from({ length:N }, (_, i) => { const t = -Math.PI / 2 + i / N * 2 * Math.PI; return [v.x + a * Math.cos(t), v.y + b * Math.sin(t), z]; });
+}
+/** A chimney's box as the 3D view builds it — its footprint and its foot and top — for the plan and the elevations. */
+function vmChimBox(v, E, zf) {
+  const k = E.kind || 'box', x0 = v.x - v.L / 2, y0 = v.y - v.D / 2, H = zf + vmH(v);
+  const cx = x0 + (E.u || 0.75) * v.L, cy = y0 + (E.v || 0.5) * v.D, zb = H + vmRoofAt(v, cx, cy) - 0.25, h = (E.h || 1.2) + 0.25;
+  if (k === 'rib') return { x0:cx, x1:cx + 1.4, y0:y0 - 0.05, y1:y0 + 0.95, z0:H - 0.4, z1:H + vmRoofRise(v) + 1.0 };
+  if (k === 'flue') return { x0:cx - 0.1, x1:cx + 0.32, y0:cy - 0.1, y1:cy + 0.32, z0:zb, z1:zb + h + 0.05, metal:true };
+  if (k === 'talha') return { x0:cx - 0.05, x1:cx + 0.5, y0:cy - 0.05, y1:cy + 0.5, z0:zb, z1:zb + h * 0.6 + 0.1 };
+  if (k === 'gran') return { x0:cx - 0.12, x1:cx + 0.82, y0:cy - 0.12, y1:cy + 0.82, z0:zb, z1:zb + h + 0.36 };
+  if (k === 'sal') return { x0:cx - 0.1, x1:cx + 0.7, y0:cy - 0.1, y1:cy + 0.7, z0:zb, z1:zb + h + 0.35 };
+  const w = k === 'mad' ? 0.45 : k === 'az' ? 0.8 : k === 'ale' ? 1.2 : k === 'esp' ? 1.8 : 0.6, d = k === 'az' ? 0.5 : k === 'ale' ? 0.7 : k === 'esp' ? 1.0 : w, hh = k === 'mad' ? h + 0.4 : h;
+  return { x0:cx - 0.06, x1:cx + w + 0.06, y0:cy - 0.06, y1:cy + d + 0.06, z0:zb, z1:zb + hh + (k === 'alg' ? 0.55 : k === 'az' ? 0.45 : 0.08) };
 }
 /** The roof's height above the wall head at a plan point (for chimneys and stairs). */
 function vmRoofAt(v, x, y) {
@@ -25902,7 +25931,152 @@ function vmVolFaces(v, opts) {
     tread's top). It serves the gallery (or varanda) above it on the same face: it lands at the gallery's nearer end and runs
     away from it, never under it. Where its run meets the end of the wall or a courtyard wall standing across it, it turns 90°
     on a corner landing and goes on out from the wall — a corner stair, kept inside. */
+/* ---------------------------------------------------------------- outside stairs: where they land, how they run
+   A stair always ends at what it serves: the gallery or the recessed varanda on its wall, else a door on its floor — the one
+   nearest where it stands, a French window (varandim) or a window at its head made a door (vmStairDoors). From its head it
+   runs along the wall where there is room: in one flight; very close to a corner it turns the corner and goes on down the
+   side wall; in the middle of a wall too short for one flight, in two, up one way and back the other; only where nothing
+   else fits, out from the wall. A raised ground floor is reached by steps straight out before its door or its recess. */
+const VM_SIDE = { S:['W', 'E'], N:['W', 'E'], E:['S', 'N'], W:['S', 'N'] };
+/** What an outside stair leads to on its wall: { kind:'gal'|'rec'|'door', a, b (its span along the wall, m), z (floor), o|G }.
+    Openings behind a gallery or inside a recess are reached through it. A door before a varandim, a window only where its
+    floor has nothing else on that wall. */
+function vmStairTarget(vm, v, E) {
+  if (!v || v.kind !== 'rect' || !E) return null;
+  const f = E.face || 'S', len = f === 'S' || f === 'N' ? v.L : v.D, z0 = v.raise || 0, w = E.w || 1.1, entry = !!E.entry;
+  const head = (E.pos || 0.1) * len + (E.along === 'perp' || entry ? w / 2 : 0.6), out = [];
+  (vm.els || []).forEach(G => { if (G === E || G.t !== 'varanda' || (G.vol || 0) !== (E.vol || 0) || (G.face || 'S') !== f) return;
+    const gf = G.floor || 0, rec = G.kind === 'reentrante';
+    if (entry ? gf !== 0 || !rec : gf < 1) return;   // steps serve a recessed porch at the ground floor; a stair, a gallery or a recess above it
+    const gw = Math.min(G.w || 4, len - 0.4), a = clamp((G.pos === undefined ? 0.5 : G.pos) * len - gw / 2, 0, Math.max(0, len - gw)), b = a + gw;
+    out.push({ kind:rec ? 'rec' : 'gal', a, b, z:z0 + gf * v.fh, fl:gf, G, cost:Math.max(0, a - head, head - b) + (rec ? 0.2 : 0.5) }); });
+  /* a gallery or a recess on its floor is where the stair lands, before a varandim beside it */
+  const fl = entry ? 0 : 1, porch = out.length > 0;
+  (v.open[f] || []).filter(o => (o.fl || 0) === fl).forEach(o => { const c = o.pos * len;
+    if (out.some(q => q.fl === fl && c > q.a + 0.05 && c < q.b - 0.05)) return;
+    out.push({ kind:'door', a:c - o.w / 2, b:c + o.w / 2, z:z0 + fl * v.fh, fl, o, cost:Math.abs(c - head) + (o.t === 'd' ? 0 : o.t === 'v' ? (porch ? 3 : 0.4) : 100) }); });
+  return out.sort((p, q) => p.cost - q.cost)[0] || null;
+}
+/** The highest an opening's head may stand on its storey, over the body's floor: a lintel's depth (25 cm) under the floor above
+    and, on the top storey, under the eave as it shows — the roof carried out past the wall hides the last of the wall —, or
+    under the slope of a gable end or of a shed's rising wall over the opening's outer edge. */
+function vmOpenTop(v, f, k, o) {
+  const r = v.roof || {}, th = (r.th || 0) * Math.PI / 180, e = r.type === 'flat' ? 0 : r.bei || 0, top = v.fl * v.fh, len = f === 'S' || f === 'N' ? v.L : v.D;
+  if (k < v.fl - 1) return (k + 1) * v.fh - 0.3;
+  const alongX = r.ridge === 'x' || (r.ridge !== 'y' && v.L >= v.D), c = o ? o.pos * len : len / 2, ow = o ? o.w : 0;
+  if ((r.type === 'gable' || r.type === 'ground') && (alongX ? f === 'E' || f === 'W' : f === 'S' || f === 'N'))
+    return top + Math.max(0, len / 2 - Math.abs(c - len / 2) - ow / 2) * Math.tan(th) - 0.25;
+  if (r.type === 'shed' && f === 'N') return top + v.D * Math.tan(th) - 0.25;
+  if (r.type === 'shed' && (f === 'E' || f === 'W')) return top + Math.max(0, c - ow / 2) * Math.tan(th) - 0.25;
+  if (r.type === 'flat') return top - 0.2;
+  return top - e * Math.tan(th) - 0.25;
+}
+/** No opening runs into the floor above or into the eave: a lintel's depth of wall stays over each — a window lowered on its
+    sill first (to 0.6 m), then shortened (to 0.5 m); a door or a French window shortened, to 1.5 m at the least. */
+function vmLintels(vm) {
+  (vm.vols || []).forEach(v => { if (!v || !v.open) return; VM_FACES.forEach(f => (v.open[f] || []).forEach(o => {
+    const k = o.fl || 0, top = vmOpenTop(v, f, k, o) - k * v.fh, sill = vmSillOf(o);
+    if (sill + o.h <= top + 1e-6) return;
+    if (o.t === 'w') { const s2 = Math.max(0.6, top - o.h); if (s2 < sill) o.sill = +s2.toFixed(2); const s3 = vmSillOf(o); if (s3 + o.h > top) o.h = +Math.max(0.5, top - s3).toFixed(2); }
+    else o.h = +Math.max(1.5, Math.min(o.h, top - sill)).toFixed(2);
+  })); });
+}
+/** Every outside stair ends at a door: a varandim or a window at its head becomes one, full height. */
+function vmStairDoors(vm) {
+  (vm.els || []).forEach(E => { if (!E || E.t !== 'stair' || (E.flights || 1) > 1) return;
+    const T = vmStairTarget(vm, vm.vols[E.vol || 0], E);
+    if (T && T.kind === 'door' && T.o.t !== 'd') { T.o.t = 'd'; T.o.w = Math.max(0.8, Math.min(T.o.w, 1.2)); T.o.h = Math.max(+T.o.h || 0, 2.0); delete T.o.sill; } });
+}
+/** How far a stair may run down the side wall round a corner of its face (s = 1 the face's far end, -1 its start): stopping
+    short of the end of that wall, a party wall, another body, a yard wall or a ground-floor door on it; 0 where it may not turn. */
+function vmStairSideRun(vm, v, f, s, w) {
+  if (!v || v.kind !== 'rect') return 0;
+  const sf = VM_SIDE[f][s > 0 ? 1 : 0], vi = v._i !== undefined ? v._i : (vm.vols || []).indexOf(v);
+  const vr = vmAllVols(vm).find(q => q._i === vi && (q._r || 0) === (v._r || 0));
+  if (vr && vr._party && vr._party[sf]) return 0;
+  const x0 = v.x - v.L / 2, y0 = v.y - v.D / 2, x1 = v.x + v.L / 2, y1 = v.y + v.D / 2, len = f === 'S' || f === 'N' ? v.L : v.D;
+  const at = (u, d) => f === 'S' ? [x0 + u, y0 - d] : f === 'N' ? [x0 + u, y1 + d] : f === 'E' ? [x1 + d, y0 + u] : [x0 - d, y0 + u];
+  const sl = sf === 'E' || sf === 'W' ? v.D : v.L, fromStart = f === 'S' || f === 'W';
+  const doors = (v.open[sf] || []).filter(o => o.t === 'd' && !(o.fl > 0)).map(o => (fromStart ? o.pos * sl : sl - o.pos * sl) - o.w / 2);
+  const others = (vm.vols || []).filter((u, i) => i !== vi), c = vm.court && vm.court.on ? vm.court : null;
+  const inBody = (px, py) => others.some(u => u.kind === 'rect' ? Math.abs(px - u.x) < u.L / 2 && Math.abs(py - u.y) < u.D / 2 : Math.hypot((px - u.x) / (u.L / 2), (py - u.y) / (u.D / 2)) < 1);
+  const nearYard = (px, py) => { if (!c) return false; const dx = Math.abs(px - c.x) - c.L / 2, dy = Math.abs(py - c.y) - c.D / 2;
+    return (dx <= 0 && dy <= 0 ? -Math.max(dx, dy) : Math.hypot(Math.max(dx, 0), Math.max(dy, 0))) < 0.15; };
+  const us = s > 0 ? [len + 0.05, len + w / 2, len + w - 0.05] : [-w + 0.05, -w / 2, -0.05];
+  let t = 0;
+  for (; t <= sl - 0.25; t += 0.1) {
+    if (doors.some(dd => dd > -0.5 && t >= dd - 0.2)) break;
+    if (us.some(u => { const [px, py] = at(u, -t); return inBody(px, py) || nearYard(px, py); })) break;
+  }
+  return Math.max(0, t - 0.1);
+}
+/** The run of a stair led to what it serves (vmStairTarget): its treads, landings and form, in its wall's frame. */
+function vmStairPlan(vm, v, E, T) {
+  const f = E.face || 'S', len = f === 'S' || f === 'N' ? v.L : v.D, x0 = v.x - v.L / 2, y0 = v.y - v.D / 2, x1 = v.x + v.L / 2, y1 = v.y + v.D / 2;
+  const w = E.w || 1.1, tr = 0.28, zt = T.z, nn = Math.max(4, Math.round(zt / 0.19)), hs = i => zt * (1 - (i + 1) / (nn + 1)), R = nn * tr, treads = [];
+  const door = T.kind === 'door';
+  let la = T.a, lb = T.b;
+  /* before a door, a landing as wide as the door and a hand each side, a slab the store door below may open under */
+  if (door) { const lw = Math.max(w, T.b - T.a + 0.3), cc = (T.a + T.b) / 2; la = clamp(cc - lw / 2, 0, Math.max(0, len - lw)); lb = la + lw;
+    treads.push({ ua:la, ub:lb, da:0, db:w, h:zt, z0:zt - 0.2, landing:true, head:true }); }
+  const res = form => ({ treads, onGal:!door, turn:form !== 'one' && form !== 'perp', w, form, T, la, lb, iron:false });
+  if (door && E.along === 'perp') { const cc = (la + lb) / 2;
+    for (let i = 0; i < nn; i++) treads.push({ ua:cc - w / 2, ub:cc + w / 2, da:w + i * tr, db:w + (i + 1) * tr, h:hs(i) });
+    return res('perp'); }
+  /* how far it may run either way: to the end of the wall, or a yard wall standing across it */
+  let limA = 0, limB = len; const c = vm.court;
+  if (c && c.on) { const front = f === 'S' ? c.y + c.D / 2 >= y0 - 0.6 && c.y - c.D / 2 < y0 : f === 'N' ? c.y - c.D / 2 <= y1 + 0.6 && c.y + c.D / 2 > y1 : f === 'E' ? c.x - c.L / 2 <= x1 + 0.6 && c.x + c.L / 2 > x1 : c.x + c.L / 2 >= x0 - 0.6 && c.x - c.L / 2 < x0;
+    if (front) (f === 'S' || f === 'N' ? [c.x - c.L / 2, c.x + c.L / 2].map(X => X - x0) : [c.y - c.D / 2, c.y + c.D / 2].map(Y => Y - y0))
+      .forEach(uw => { if (uw >= lb + 0.3 && uw - 0.25 < limB) limB = uw - 0.25; if (uw <= la - 0.3 && uw + 0.25 > limA) limA = uw + 0.25; }); }
+  const room = s => Math.max(0, s > 0 ? limB - lb : la - limA), atEnd = s => s > 0 ? limB >= len - 1e-6 : limA <= 1e-6;
+  const k1 = s => Math.min(nn, Math.floor(room(s) / tr + 1e-6)), n1 = Math.ceil(nn / 2);
+  const one = s => room(s) >= R - 1e-6, two = s => room(s) >= n1 * tr + w - 1e-6;
+  const corner = s => atEnd(s) && k1(s) < nn && (nn - k1(s)) * tr <= vmStairSideRun(vm, v, f, s, w) + 1e-6;
+  const more = room(1) >= room(-1) ? 1 : -1, near = s => room(s) < 1.2;
+  let s = 0, form = '';
+  const pick = (ss, ok, ff) => { if (!form && ok) { s = ss; form = ff; } };
+  /* the way the student sent it, where it can go that way */
+  if (E.dirUser) { const p = E.dir === -1 ? -1 : 1; pick(p, one(p), 'one'); pick(p, corner(p), 'corner'); pick(p, two(p), 'two'); }
+  /* very close to a corner: round it */
+  const sn = near(-1) && (!near(1) || room(-1) <= room(1)) ? -1 : near(1) ? 1 : 0;
+  if (sn) pick(sn, corner(sn), 'corner');
+  /* else one flight, the way with more room; two, up one way and back, where the wall is too short for one; the corner last */
+  pick(more, one(more), 'one'); pick(-more, one(-more), 'one');
+  pick(more, two(more), 'two'); pick(-more, two(-more), 'two');
+  pick(more, corner(more), 'corner'); pick(-more, corner(-more), 'corner');
+  if (!form) { s = more; form = 'out'; }
+  const along = (i, d0, d1) => s > 0 ? { ua:lb + i * tr, ub:lb + (i + 1) * tr, da:d0, db:d1 } : { ua:la - (i + 1) * tr, ub:la - i * tr, da:d0, db:d1 };
+  if (form === 'one') for (let i = 0; i < nn; i++) treads.push(Object.assign(along(i, 0, w), { h:hs(i) }));
+  else if (form === 'corner') {
+    /* along the wall to its end, a landing round the corner, then down the side wall */
+    const k = k1(s), e0 = s > 0 ? lb + k * tr : la - k * tr, hl = zt * (1 - (k + 0.5) / (nn + 1));
+    for (let i = 0; i < k; i++) treads.push(Object.assign(along(i, 0, w), { h:hs(i) }));
+    treads.push(s > 0 ? { ua:e0, ub:len + w, da:0, db:w, h:hl, landing:true } : { ua:-w, ub:e0, da:0, db:w, h:hl, landing:true });
+    for (let j = 0; j < nn - k; j++) treads.push({ ua:s > 0 ? len : -w, ub:s > 0 ? len + w : 0, da:-(j + 1) * tr, db:-j * tr, h:hs(k + j) });
+  } else if (form === 'two') {
+    /* up one way against the wall, a landing, and back the other way in front of the first flight */
+    const e0 = s > 0 ? lb + n1 * tr : la - n1 * tr, hl = zt * (1 - (n1 + 0.5) / (nn + 1));
+    for (let i = 0; i < n1; i++) treads.push(Object.assign(along(i, 0, w), { h:hs(i) }));
+    treads.push(s > 0 ? { ua:e0, ub:e0 + w, da:0, db:2 * w, h:hl, landing:true } : { ua:e0 - w, ub:e0, da:0, db:2 * w, h:hl, landing:true });
+    for (let j = 0; j < nn - n1; j++) treads.push(s > 0 ? { ua:e0 - (j + 1) * tr, ub:e0 - j * tr, da:w, db:2 * w, h:hs(n1 + j) } : { ua:e0 + j * tr, ub:e0 + (j + 1) * tr, da:w, db:2 * w, h:hs(n1 + j) });
+  } else {
+    /* nowhere else: along the room there is, a landing, then straight out from the wall */
+    const k = Math.min(nn, Math.max(0, Math.floor((room(s) - w) / tr + 1e-6))), e0 = s > 0 ? lb + k * tr : la - k * tr, hl = zt * (1 - (k + 0.5) / (nn + 1));
+    for (let i = 0; i < k; i++) treads.push(Object.assign(along(i, 0, w), { h:hs(i) }));
+    const ua = s > 0 ? e0 : e0 - w, ub = ua + w;
+    treads.push({ ua, ub, da:0, db:w, h:hl, landing:true });
+    for (let j = 0; j < nn - k; j++) treads.push({ ua, ub, da:w + j * tr, db:w + (j + 1) * tr, h:hs(k + j) });
+  }
+  return res(form);
+}
+/** An outside stair's treads in its wall's frame: led to what it serves where it serves something (vmStairPlan); the service
+    stair of a town building and a stair with nothing on its wall to reach keep their own placement (vmStairRunsFree). */
 function vmStairRuns(vm, v, E, top) {
+  if ((E.flights || 1) > 1) return vmStairRunsFree(vm, v, E, top);
+  const T = vmStairTarget(vm, v, E);
+  return T ? vmStairPlan(vm, v, E, T) : vmStairRunsFree(vm, v, E, top);
+}
+function vmStairRunsFree(vm, v, E, top) {
   const f = E.face || 'S', len = f === 'S' || f === 'N' ? v.L : v.D, x0 = v.x - v.L / 2, y0 = v.y - v.D / 2, x1 = v.x + v.L / 2, y1 = v.y + v.D / 2, z0 = v.raise || 0;
   const w = E.w || 1.1, tr = 0.28, u0 = (E.pos || 0.1) * len, treads = [];
   if ((E.flights || 1) > 1) {
@@ -25958,7 +26132,7 @@ function vmDoorsOffStairs(vm) {
     let T;
     /* every tread in front of the wall counts, the outer lane's too: seen from the yard, a flight across a door is a flight across it */
     /* an entry step climbs only to the raised floor: it leads to its door, never blocks it */
-    if (E.along === 'perp') { const top = E.entry ? z0 : z0 + v.fh, w = E.w || 1.1, u0 = (E.pos || 0.1) * len; T = [{ a:toWall(u0), b:toWall(u0 + w), h:top, lo:0, land:false }]; }
+    if (E.entry || (E.along === 'perp' && !vmStairTarget(vm, v, E))) { const top = E.entry ? z0 : z0 + v.fh, w = E.w || 1.1, Tg = vmStairTarget(vm, v, E), u0 = E.entry && Tg ? (Tg.a + Tg.b) / 2 - w / 2 : (E.pos || 0.1) * len; T = [{ a:toWall(u0), b:toWall(u0 + w), h:top, lo:0, land:false }]; }
     else T = vmStairRuns(vm, v, E, z0 + v.fh).treads.map(r => ({ a:toWall(r.ua), b:toWall(r.ub), h:r.h, lo:r.z0 == null ? 0 : r.z0, land:!!r.landing }));
     T.forEach(t => { if (t.a > t.b) { const x = t.a; t.a = t.b; t.b = x; } });
     const blocked = (c, w, k, h) => { const zs = z0 + k * v.fh, a = c - w / 2 + 0.05, b = c + w / 2 - 0.05;
@@ -25998,6 +26172,8 @@ function vmElFaces(vm, vs) {
       const k = E.kind || 'box';
       const cx = x0 + (E.u || 0.75) * v.L, cy = y0 + (E.v || 0.5) * v.D, zb = H + vmRoofAt(v, cx, cy) - 0.25, h = (E.h || 1.2) + 0.25;
       if (k === 'talha') { box(cx, cy, zb, 0.45, 0.45, h * 0.6, '#9C5A3C', o); box(cx - 0.05, cy - 0.05, zb + h * 0.6, 0.55, 0.55, 0.1, '#7E462E', o); return; }
+      /* the stove's metal flue of a house of timber alone: a slim pipe under a little cap */
+      if (k === 'flue') { const mt = '#5E6266'; box(cx, cy, zb, 0.22, 0.22, h, mt, o); box(cx - 0.1, cy - 0.1, zb + h, 0.42, 0.42, 0.05, vmShade(mt, 0.85), o); return; }
       if (k === 'rib') {
         /* broad and whitewashed, rising from the front wall through the eave, past the ridge, a thin cap and two vents */
         const w = 1.4, d = 1.0, zr = z0 + vmH(v) - 0.4, top = H + vmRoofRise(v) + 0.9;
@@ -26018,8 +26194,10 @@ function vmElFaces(vm, vs) {
       return;
     }
     if (E.t === 'stair') {
-      const top = E.entry ? z0 : z0 + v.fh, n = Math.max(E.entry ? 2 : 4, Math.round(top / 0.19)), tr = 0.28, w = E.w || 1.1, u0 = (E.pos || 0.1) * len, stone = E.timber ? '#8A6240' : '#A49D90';
-      if (E.along === 'perp') { for (let i = 0; i < n; i++) { const [px, py] = at(u0, 0); const dd = (n - i) * tr;
+      const top = E.entry ? z0 : z0 + v.fh, n = Math.max(E.entry ? 2 : 4, Math.round(top / 0.19)), tr = 0.28, w = E.w || 1.1, stone = E.timber ? '#8A6240' : '#A49D90';
+      /* steps to a raised ground floor stand straight out before the door or the recessed porch they serve */
+      const TG = vmStairTarget(vm, v, E), u0 = E.entry && TG ? (TG.a + TG.b) / 2 - w / 2 : (E.pos || 0.1) * len;
+      if (E.entry || (E.along === 'perp' && !TG)) { for (let i = 0; i < n; i++) { const [px, py] = at(u0, 0); const dd = (n - i) * tr;
           if (f === 'S') box(px, py - dd, 0, w, tr, (i + 1) * top / n, stone, o); else if (f === 'E') box(px + dd - tr, py, 0, tr, w, (i + 1) * top / n, stone, o);
           else if (f === 'N') box(px, py + dd - tr, 0, w, tr, (i + 1) * top / n, stone, o); else box(px - dd, py, 0, tr, w, (i + 1) * top / n, stone, o); }
       } else {
@@ -26033,6 +26211,12 @@ function vmElFaces(vm, vs) {
           /* the railing along the outer edge of each flight and landing */
           SR.treads.filter(r => r.landing).forEach(r => { const p = at(r.ua, r.db), q = at(r.ub, r.db); push([[p[0], p[1], r.h], [q[0], q[1], r.h], [q[0], q[1], r.h + 0.95], [p[0], p[1], r.h + 0.95]], 'rgba(40,42,46,.35)', o); }); }
         else SR.treads.forEach(r => boxUD(r.ua, r.ub, r.da, r.db, r.z0 || 0, r.h - (r.z0 || 0)));
+        /* a little roof on two posts over the landing before the door */
+        if (SR.T && SR.T.kind === 'door') { if (E.porch) { const zt = SR.T.z;
+            [at(SR.la, w), at(SR.lb, w)].forEach(q => box(q[0] - 0.05, q[1] - 0.05, zt, 0.1, 0.1, 2.0, '#6E4B2E', o));
+            const r0 = at(SR.la - 0.1, w + 0.2), r1 = at(SR.lb + 0.1, w + 0.2), r2 = at(SR.lb + 0.1, 0), r3 = at(SR.la - 0.1, 0);
+            push([[r0[0], r0[1], zt + 2.0], [r1[0], r1[1], zt + 2.0], [r2[0], r2[1], zt + 2.4], [r3[0], r3[1], zt + 2.4]], vmRoofC(v), o); }
+          return; }
         const onGal = SR.onGal;
         if (onGal) return;
       }
@@ -26166,11 +26350,20 @@ function vmFaces(vm) {
   if (VM_AZ) { const R = vmTurn(vm); F.forEach(q => { q.P = q.P.map(R); q.n = vmNorm(q.P); if (q.solid) q.solid = R(q.solid); }); }
   return vmCull(vm, F);
 }
+/** A body raised past half a metre, not on piers, whose centre stands over another body of the same house reaching up to near
+    its floor: a mirante on that body's roof, with no plinth of its own and its door reached from inside. Raised anywhere else it
+    stands on its own plinth, with steps up to its door. */
+function vmOnTop(vs, v) {
+  if (!v || !((v.raise || 0) > 0.5) || v.piers) return false;
+  return vs.some(w => w !== v && (w._r || 0) === (v._r || 0) && Math.abs(v.x - w.x) < w.L / 2 && Math.abs(v.y - w.y) < w.D / 2
+    && (w.raise || 0) + vmH(w) > v.raise - 0.6);
+}
 /** Every face of the model, the far ones too, in world metres — what vmFaces culls and what the 3D export writes whole. */
 function vmGather(vm) {
+  vmStairDoors(vm); vmLintels(vm);   // a study saved before: its stairs' heads made doors, a lintel kept over every opening
   const vs = vmAllVols(vm);
   /* a body on top of another (a mirante) stands on its roof */
-  vs.forEach(v => { if (v.raise > 0.5 && !v.piers) v._onTop = true; });
+  vs.forEach(v => { v._onTop = vmOnTop(vs, v); });
   let F = vmCourtFaces(vm);
   vs.forEach(v => { if (vm.geo && v._i === 0 && VERN_TYPES[vm.geo] && typeof supGeo === 'function') {
       /* a support structure keeps its own form, as its icon and the Ventilation scene draw it, sized by its main body */
@@ -26481,15 +26674,15 @@ function vmPlanSVG(vm, w, opts) {
           chimTop.push('<rect data-ist="' + ei + '" x="' + (Math.min(...xs) - 2).toFixed(1) + '" y="' + (Math.min(...ys) - 2).toFixed(1) + '" width="' + (Math.max(...xs) - Math.min(...xs) + 4).toFixed(1) + '" height="' + (Math.max(...ys) - Math.min(...ys) + 4).toFixed(1) + '" fill="rgba(181,119,42,.06)" stroke="rgba(181,119,42,.6)" stroke-width="0.8" stroke-dasharray="2 2" style="cursor:move"><title>' + VMT('Inside stair — drag it where you want it; the round arrow turns it', 'Escada interior — arraste-a para onde a quiser; a seta redonda roda-a') + '</title></rect>');
           const rq = P(g.pts[3][0], g.pts[3][1]);
           chimTop.push('<g><circle data-istrot="' + ei + '" cx="' + rq[0] + '" cy="' + rq[1] + '" r="8" fill="#B5772A" stroke="#fff" stroke-width="1.5" style="cursor:pointer"><title>' + VMT('Click to turn the stair', 'Clique para rodar a escada') + '</title></circle><text x="' + rq[0] + '" y="' + (+rq[1] + 4) + '" font-size="11" text-anchor="middle" fill="#fff" pointer-events="none">⟳</text></g>'); } } }
-    if (E.t === 'chimney') { const p = P(x0 + (E.u === undefined ? 0.75 : E.u) * v.L - 0.35, y0 + (E.v === undefined ? 0.5 : E.v) * v.D + 0.3);
-      chimTop.push('<rect data-chim="' + vm.els.indexOf(E) + '" x="' + p[0] + '" y="' + p[1] + '" width="' + (0.7 * s).toFixed(1) + '" height="' + (0.6 * s).toFixed(1) + '" fill="#6B645A" stroke="#3A342E" stroke-width="1" style="cursor:move"><title>' + VMT('Chimney — drag it where you want it', 'Chaminé — arraste-a para onde a quiser') + '</title></rect>'); }
-    if (E.t === 'stair' && E.along !== 'perp') {
+    if (E.t === 'chimney') { const B = vmChimBox(v, E, v.raise || 0), bw = Math.max(0.45, B.x1 - B.x0), bd = Math.max(0.45, B.y1 - B.y0), p = P((B.x0 + B.x1) / 2 - bw / 2, (B.y0 + B.y1) / 2 + bd / 2);
+      chimTop.push('<rect data-chim="' + vm.els.indexOf(E) + '" x="' + p[0] + '" y="' + p[1] + '" width="' + (bw * s).toFixed(1) + '" height="' + (bd * s).toFixed(1) + '" fill="#6B645A" stroke="#3A342E" stroke-width="1" style="cursor:move"><title>' + VMT('Chimney — drag it where you want it', 'Chaminé — arraste-a para onde a quiser') + '</title></rect>'); }
+    if (E.t === 'stair' && !E.entry && (E.along !== 'perp' || vmStairTarget(vm, v, E))) {
       /* the same treads the isometric draws: each its outline, so the run, its corner landing and its turn read on the plan */
       const sp = [];
       vmStairRuns(vm, v, E, (v.raise || 0) + v.fh).treads.forEach(r => { const A = P(...at(r.ua, r.da)), B = P(...at(r.ub, r.db)); sp.push(A, B);
         o.push('<rect x="' + Math.min(A[0], B[0]).toFixed(1) + '" y="' + Math.min(A[1], B[1]).toFixed(1) + '" width="' + Math.abs(B[0] - A[0]).toFixed(1) + '" height="' + Math.abs(B[1] - A[1]).toFixed(1) + '" fill="' + (r.landing ? '#E2DCCF' : 'none') + '" stroke="#6B645A" stroke-width="1"/>'); });
       hit(sp, VMT('Outside stair — ', 'Escada exterior — ') + tMove); { const u0r = (E.pos || 0.1) * len; rotDot(u0r + 0.4, (E.w || 1.1) + 0.7); } }
-    else if (E.t === 'stair') { const w = E.w || 1.1, n = E.entry ? Math.max(2, Math.round((v.raise || 0) / 0.19)) : 8, u0 = (E.pos || 0.1) * len;
+    else if (E.t === 'stair') { const w = E.w || 1.1, n = E.entry ? Math.max(2, Math.round((v.raise || 0) / 0.19)) : 8, TG = E.entry ? vmStairTarget(vm, v, E) : null, u0 = TG ? (TG.a + TG.b) / 2 - w / 2 : (E.pos || 0.1) * len;
       for (let i = 0; i <= n; i++) { const [ax, ay] = E.along === 'perp' ? at(u0, i * 0.3) : at(u0 + (E.landing ? 1.2 : 0) + i * 0.3, 0); const [bx, by] = E.along === 'perp' ? at(u0 + w, i * 0.3) : at(u0 + (E.landing ? 1.2 : 0) + i * 0.3, w);
         const A = P(ax, ay), B = P(bx, by); o.push('<line x1="' + A[0] + '" y1="' + A[1] + '" x2="' + B[0] + '" y2="' + B[1] + '" stroke="#6B645A" stroke-width="1"/>'); }
       hit([P(...at(u0, 0)), P(...at(u0 + w, E.along === 'perp' ? n * 0.3 : w)), P(...at(u0 + (E.along === 'perp' ? 0 : (E.landing ? 1.2 : 0) + n * 0.3), 0))], VMT('Outside stair — ', 'Escada exterior — ') + tMove);
@@ -26573,9 +26766,8 @@ function vmElevSVG(vm, face, w, opts) {
   if (opts.handles) vs.filter(v => !v._r).forEach(v => { const z0 = v.raise || 0, H = z0 + vmH(v), p = P(u(v), H);
     o.push('<circle data-hvol="' + v._i + '" cx="' + p[0] + '" cy="' + p[1] + '" r="7" fill="#1F1C19" stroke="#fff" stroke-width="2" style="cursor:ns-resize"><title>' + VL({ en:'Drag down or up: storeys of this body', pt:'Arraste para baixo ou para cima: pisos deste corpo' }) + '</title></circle>'); });
   (vm.els || []).filter(E => E.t === 'chimney').forEach(E => vs.filter(v => v._i === E.vol && !v._r).forEach(v => {
-    const z0 = v.raise || 0, H = z0 + vmH(v), x = v.x - v.L / 2 + (E.u || 0.75) * v.L, y = v.y - v.D / 2 + (E.v || 0.5) * v.D, uu = across ? (face === 'S' ? x : -x) : (face === 'E' ? y : -y);
-    const zb = H + vmRoofAt(v, x, y) - 0.2, zt = zb + (E.h || 1.2) + 0.2, ww = E.kind === 'ale' ? 1.2 : E.kind === 'esp' ? 1.8 : E.kind === 'rib' ? 1.4 : E.kind === 'gran' ? 0.7 : 0.6;
-    o.push('<polygon points="' + [[uu - ww / 2, zb], [uu + ww / 2, zb], [uu + ww / 2, zt], [uu - ww / 2, zt]].map(p => P(p[0], p[1]).join(',')).join(' ') + '" fill="#F2EFE6" stroke="#3A3530" stroke-width="1"/>'); }));
+    const B = vmChimBox(v, E, v.raise || 0), ua = uXY(B.x0, B.y0), ub = uXY(B.x1, B.y1), a = Math.min(ua, ub), b = Math.max(ua, ub);
+    o.push('<polygon points="' + [[a, B.z0], [b, B.z0], [b, B.z1], [a, B.z1]].map(p => P(p[0], p[1]).join(',')).join(' ') + '" fill="' + (B.metal ? '#5E6266' : '#F2EFE6') + '" stroke="#3A3530" stroke-width="1"/>'); }));
   o.push('<text x="10" y="16" font-family="sans-serif" font-size="12" fill="#3A3530">' + VL({ en:{ S:'South', E:'East', N:'North', W:'West' }[face] + ' elevation', pt:'Alçado ' + { S:'sul', E:'nascente', N:'norte', W:'poente' }[face] }) + '</text>');
   /* the platforms and their stairs, in front of the walls */
   vmDecks(vm).forEach(E => { const v = vm.vols[E.vol || 0]; if (!v) return; const R = vmDeckRect(v, E), a = Math.min(uXY(R.x0, R.y0), uXY(R.x1, R.y1)), b = Math.max(uXY(R.x0, R.y0), uXY(R.x1, R.y1)), z = R.z;
@@ -26758,7 +26950,7 @@ function vmChk(label, get, set) {
 const vmFaceOpts = () => VM_FACES.map(f => [f, VL({ en:{ S:'south', E:'east', N:'north', W:'west' }[f], pt:{ S:'sul', E:'nascente', N:'norte', W:'poente' }[f] })]);
 let VM_REDRAW = null, VM_REBUILD = null;
 function vmChanged(rebuild) {
-  try { const R = vernRead(), vm = R && R.V && R.V.vm; if (vm && vmDoorsOffStairs(vm)) toast(VMT('A door the stair crossed moved to a window’s place, clear of the flight.', 'Uma porta atravessada pela escada passou para o lugar de uma janela, fora do lanço.')); } catch (e) { console.error(e); }
+  try { const R = vernRead(), vm = R && R.V && R.V.vm; if (vm) { vmStairDoors(vm); vmLintels(vm); } if (vm && vmDoorsOffStairs(vm)) toast(VMT('A door the stair crossed moved to a window’s place, clear of the flight.', 'Uma porta atravessada pela escada passou para o lugar de uma janela, fora do lanço.')); } catch (e) { console.error(e); }
   if (rebuild && VM_REBUILD) VM_REBUILD(); else if (VM_REDRAW) VM_REDRAW(); }
 
 /* ---------------------------------------------------------------- comparison, Olgyay, rooms */
@@ -27394,7 +27586,7 @@ function buildModeller(host) {
       if (E.t === 'stair') { row.appendChild(vmSel(VMT('Run', 'Lanço'), [['par', VMT('along the wall', 'encostado à parede')], ['perp', VMT('out from the wall', 'perpendicular à parede')]], () => E.along, x => { E.along = x; }));
         row.appendChild(vmNum(VMT('Position (0–1)', 'Posição (0–1)'), () => E.pos, x => { E.pos = x; }, 0, 0.9, 0.05)); row.appendChild(vmNum(VMT('Width (m)', 'Largura (m)'), () => E.w, x => { E.w = x; }, 0.7, 2, 0.1));
         { const NS = (E.face || 'S') === 'S' || (E.face || 'S') === 'N';
-          row.appendChild(vmSel(VMT('Flight goes toward', 'O lanço vai para'), [['1', NS ? VMT('east', 'nascente') : VMT('north', 'norte')], ['-1', NS ? VMT('west', 'poente') : VMT('south', 'sul')]], () => String(E.dir === -1 ? -1 : 1), x => { E.dir = +x === -1 ? -1 : 1; E.toDoor = false; })); }
+          row.appendChild(vmSel(VMT('Flight goes toward', 'O lanço vai para'), [['1', NS ? VMT('east', 'nascente') : VMT('north', 'norte')], ['-1', NS ? VMT('west', 'poente') : VMT('south', 'sul')]], () => String(E.dir === -1 ? -1 : 1), x => { E.dir = +x === -1 ? -1 : 1; E.dirUser = true; E.toDoor = false; })); }
         row.appendChild(vmNum(VMT('Floors served', 'Pisos servidos'), () => E.flights || 1, x => { E.flights = Math.round(x); }, 1, 6, 1));
         row.appendChild(vmChk(VMT('landing', 'patamar'), () => !!E.landing, x => { E.landing = x; })); row.appendChild(vmChk(VMT('porch over the landing', 'alpendre no patamar'), () => !!E.porch, x => { E.porch = x; })); }
       if (E.t === 'varanda') { row.appendChild(vmSel(VMT('Kind', 'Tipo'), Object.keys(VM_VAR).map(k => [k, VL(VM_VAR[k])]), () => E.kind, x => { E.kind = x; }));
@@ -27555,7 +27747,7 @@ function buildModeller(host) {
       const t = ev.target;
       /* a window's head or sill: dragged by 5 cm, the head kept under the floor above, 30 cm of glass at the least */
       if (t.dataset && t.dataset.opz !== undefined) { const [vi, f, qi, e] = t.dataset.opz.split(':'), v = vm().vols[+vi], q = v && v.open[f] && v.open[f][+qi];
-        if (!q) return; const sl = vmSillOf(q); drag = { op:q, v, end:e, y0:ev.clientY, s:sc(), sill:sl, head:sl + q.h };
+        if (!q) return; const sl = vmSillOf(q); drag = { op:q, v, f, end:e, y0:ev.clientY, s:sc(), sill:sl, head:sl + q.h };
         try { svg.setPointerCapture(ev.pointerId); } catch (e2) {} ev.preventDefault(); return; }
       if (!t.dataset || t.dataset.hvol === undefined) return;
       const v = vm().vols[+t.dataset.hvol];
@@ -27566,7 +27758,7 @@ function buildModeller(host) {
     });
     svg.addEventListener('pointermove', ev => {
       if (!drag) return;
-      if (drag.op) { const q = drag.op, dz = (drag.y0 - ev.clientY) / drag.s, r5 = x => Math.round(x * 20) / 20, top = drag.v.fh - 0.1;
+      if (drag.op) { const q = drag.op, dz = (drag.y0 - ev.clientY) / drag.s, r5 = x => Math.round(x * 20) / 20, top = Math.min(drag.v.fh - 0.1, vmOpenTop(drag.v, drag.f, q.fl || 0, q) - (q.fl || 0) * drag.v.fh);
         if (drag.end === 't') { const hd = clamp(r5(drag.head + dz), drag.sill + 0.3, top); q.h = +(hd - drag.sill).toFixed(2);
           toast(VMT('Head ', 'Verga a ') + fmt(hd, 2) + ' m · ' + VMT('height ', 'altura ') + fmt(q.h, 2) + ' m'); }
         else { const sl = clamp(r5(drag.sill + dz), 0.1, drag.head - 0.3); q.sill = sl; q.h = +(drag.head - sl).toFixed(2);
@@ -27604,9 +27796,8 @@ function buildModeller(host) {
       if (E.t === 'stair') { const u0 = (E.pos || 0) * len; return { len, a:u0, b:u0 + (E.w || 1.1) }; }
       const w = E.w || 4, c = (E.pos === undefined ? 0.5 : E.pos) * len; return { len, a:c - w / 2, b:c + w / 2 }; };
     /* a stair's upper door — the first door or varandim above the ground on its wall, at its landing — goes where the stair goes */
-    const stairDoor = (E, v) => { const f = E.face || 'S', len = f === 'S' || f === 'N' ? v.L : v.D, u0 = (E.pos || 0) * len, lw = E.landing ? 1.2 : (E.w || 1.1);
-      const ds = (v.open[f] || []).filter(q => q.fl >= 1 && q.t !== 'w').map(q => ({ q, c:q.pos * len })).filter(o => o.c >= u0 - 0.6 && o.c <= u0 + lw + 0.6).sort((a, b) => a.q.fl - b.q.fl);
-      return ds.length ? { q:ds[0].q, off:ds[0].c - u0 } : null; };
+    const stairDoor = (E, v) => { const f = E.face || 'S', len = f === 'S' || f === 'N' ? v.L : v.D, u0 = (E.pos || 0) * len, T = vmStairTarget(vm(), v, E);
+      return T && T.kind === 'door' ? { q:T.o, off:(T.a + T.b) / 2 - u0 } : null; };
     /* a new face for an element: a platform's stairs that left by the face it now stands against turn with it */
     const elFace = (E, nf) => { if ((E.face || 'S') === nf) return; if (E.t === 'deck') (E.stairs || []).forEach(S => { if (S.side === VM_BACK[nf]) S.side = nf; }); E.face = nf; };
     svg.addEventListener('pointerdown', ev => {
@@ -27625,7 +27816,11 @@ function buildModeller(host) {
       }
       if (ev.target.dataset && ev.target.dataset.op) {
         const [vi, f, qi] = ev.target.dataset.op.split(':'), v = vm().vols[+vi], op = v && v.open[f] && v.open[f][+qi];
-        if (op) { VM_OPSEL = op; VM_ROOMSEL = null; drag = { kind:'op', v, vi:+vi, f, op, p:pt(ev) }; svg.setPointerCapture(ev.pointerId); ev.preventDefault();
+        if (op) { VM_OPSEL = op; VM_ROOMSEL = null; const flen = f === 'S' || f === 'N' ? v.L : v.D;
+          /* the stairs whose head is at this opening follow it */
+          const st = (vm().els || []).filter(E => E.t === 'stair' && (E.vol || 0) === +vi && (E.face || 'S') === f).map(E => { const T = vmStairTarget(vm(), v, E);
+            return T && T.o === op ? { E, off:(T.a + T.b) / 2 - (E.pos || 0) * flen } : null; }).filter(Boolean);
+          drag = { kind:'op', v, vi:+vi, f, op, p:pt(ev), st }; svg.setPointerCapture(ev.pointerId); ev.preventDefault();
           const PLs = vmPlanSVG(vm(), 520, { sel:VM_SEL, fl, rooms:R.V.rooms.filter(r => r.fl === fl) }); svg.innerHTML = PLs.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, ''); return; }
       }
       if (VM_ROOMFL !== fl) { VM_ROOMFL = fl; svg.closest('.vmplans') && svg.closest('.vmplans').querySelectorAll('.vmplan1').forEach((d, i) => d.classList.toggle('on', i === fl)); drawEditor(); if (VM_CUT) svg._flc = true; }
@@ -27651,7 +27846,8 @@ function buildModeller(host) {
       if (!drag) return;
       const p = pt(ev); if (Math.hypot(p[0] - drag.p[0], p[1] - drag.p[1]) > 3) drag.moved = true; if (!drag.moved) return;
       const dx = Math.round((p[0] - drag.p[0]) / PL.s * 4) / 4, dy = -Math.round((p[1] - drag.p[1]) / PL.s * 4) / 4;
-      if (drag.kind === 'op') { const W = wallAt(p, drag.vi, drag.f); if (W) { const len = drag.f === 'S' || drag.f === 'N' ? drag.v.L : drag.v.D; drag.op.pos = +clamp(W.t, drag.op.w / 2 / len + 0.02, 1 - drag.op.w / 2 / len - 0.02).toFixed(3); } }
+      if (drag.kind === 'op') { const W = wallAt(p, drag.vi, drag.f); if (W) { const len = drag.f === 'S' || drag.f === 'N' ? drag.v.L : drag.v.D; drag.op.pos = +clamp(W.t, drag.op.w / 2 / len + 0.02, 1 - drag.op.w / 2 / len - 0.02).toFixed(3);
+          (drag.st || []).forEach(q => { q.E.pos = +clamp((drag.op.pos * len - q.off) / len, 0, 1).toFixed(4); q.E.toDoor = false; }); } }
       else if (drag.kind === 'vol') { drag.v.x = drag.x0 + dx; drag.v.y = drag.y0 + dy; }
       else if (drag.kind === 'chim') { /* the chimney goes where the student puts it: anywhere inside a body, onto another body as well */
         const [wx, wy] = toW(p), vols = vm().vols, inside = vols.findIndex(v => v.kind === 'rect' ? Math.abs(wx - v.x) <= v.L / 2 && Math.abs(wy - v.y) <= v.D / 2 : Math.hypot((wx - v.x) / (v.L / 2), (wy - v.y) / (v.D / 2)) <= 1);
