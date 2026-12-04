@@ -990,7 +990,7 @@ const L_MAX = 50;
 const APP = {
   name:        'Architecture Advisor PT',
   tag:         'AA PT',
-  version:     '1.224.0',
+  version:     '1.224.1',
   author:      'Nuno Dinis Cortiços',
   institution: 'Lisbon School of Architecture, Universidade de Lisboa',
   builtWith:   'Claude Opus 5 (Anthropic)',
@@ -25958,7 +25958,7 @@ function vmStairTarget(vm, v, E) {
   return out.sort((p, q) => p.cost - q.cost)[0] || null;
 }
 /** The highest an opening's head may stand on its storey, over the body's floor: a lintel's depth (25 cm) under the floor above
-    and, on the top storey, under the eave as it shows — the roof carried out past the wall hides the last of the wall —, or
+    and, on the top storey, under the eave as it shows — the roof carried out past the wall hides the last of the wall, up to 35 cm —, or
     under the slope of a gable end or of a shed's rising wall over the opening's outer edge. */
 function vmOpenTop(v, f, k, o) {
   const r = v.roof || {}, th = (r.th || 0) * Math.PI / 180, e = r.type === 'flat' ? 0 : r.bei || 0, top = v.fl * v.fh, len = f === 'S' || f === 'N' ? v.L : v.D;
@@ -25969,7 +25969,7 @@ function vmOpenTop(v, f, k, o) {
   if (r.type === 'shed' && f === 'N') return top + v.D * Math.tan(th) - 0.25;
   if (r.type === 'shed' && (f === 'E' || f === 'W')) return top + Math.max(0, c - ow / 2) * Math.tan(th) - 0.25;
   if (r.type === 'flat') return top - 0.2;
-  return top - e * Math.tan(th) - 0.25;
+  return top - Math.min(0.35, e * Math.tan(th)) - 0.25;   // a deep eave shelters what it hides: no more than 35 cm counted
 }
 /** No opening runs into the floor above or into the eave: a lintel's depth of wall stays over each — a window lowered on its
     sill first (to 0.6 m), then shortened (to 0.5 m); a door or a French window shortened, to 1.5 m at the least. */
