@@ -1,0 +1,30 @@
+RETREINO INCREMENTAL DO ndc-aimodel (nível 2)
+=============================================
+Ficheiros novos, escritos a partir do handoff e do código do mlx-lm 0.32.2.
+NÃO substituem os de ~/.cache/nuno-llm/scripts/ (receita do treino completo).
+Nada aqui foi corrido com o modelo real: o primeiro uso deve ser em modo preparar.
+
+Quando usar
+  Depois de acumular exemplos confirmados com 'ndc aprender' (mínimo 30 por omissão,
+  valor sugerido, não medido). Entre retreinos, as correções entram pelos níveis do
+  handoff: scripts/data/local_regras.txt e scripts/data/local_exemplos.jsonl.
+
+Passos
+  1. ndc retreinar              -> PREPARA: conta exemplos novos, aprende o molde do pedido
+                                   a partir de data/train.jsonl, mostra um exemplo de treino.
+                                   Não treina nem altera nada. Confirme o molde.
+  2. Feche o Ollama, o LM Studio, o servidor MLX (porta 8090) e o Archicad.
+  3. ndc retreinar --treinar    -> mistura novos + 3 antigos por cada novo (replay),
+                                   continua o adapter atual (--resume-adapter-file) com
+                                   lr 5e-6, em ~/.cache/nuno-llm/retreino-<data>/adapter-novo,
+                                   avalia atual e novo no data/test.jsonl, e só adota se ganhar.
+  4. Adoção: semelhança >= atual+0.01, números >= atual, proibidas <= atual.
+     O anterior fica em ~/.cache/nuno-llm/adapters-backup-<data>.
+     Se não ganhar, nada muda e os exemplos continuam por usar.
+
+Limites
+  - O molde do pedido é inferido do texto comum nos exemplos de treino; 'foco' (-p) não é
+    reconstruído. Se o exemplo mostrado no passo 1 estiver errado, use --molde-pre/--molde-suf.
+  - A métrica de semelhança é difflib; só compara resultados desta ferramenta entre si.
+  - Vocabulário proibido: lista opcional em scripts/data/proibidas.txt (um termo por linha).
+  - O test.jsonl deve ficar fixo e nunca entrar no treino.

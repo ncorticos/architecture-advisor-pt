@@ -1,0 +1,19 @@
+# Configuração do LoRA do ndc-aimodel (para mlx_lm lora --config).
+# Valores confirmados no handoff: rank 16, 16 camadas, 1300 passos, LoRA.
+# Os restantes usam os defaults do mlx-lm 0.32.2 (não constam do handoff).
+# Argumentos da linha de comandos têm prioridade sobre este ficheiro.
+# --model, --data e --adapter-path são passados por 'ndc retreinar'.
+fine_tune_type: lora
+num_layers: 16
+iters: 1300
+batch_size: 4
+learning_rate: 1.0e-5
+lora_parameters:
+  rank: 16
+  scale: 20.0
+  dropout: 0.0
+steps_per_report: 10
+steps_per_eval: 200
+save_every: 200
+max_seq_length: 2048
+seed: 0
