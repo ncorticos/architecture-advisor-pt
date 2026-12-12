@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ndc: terminal para o ndc-aimodel (modelo local MLX). Correr no Mac.
 #   ndc                      menu
-#   ndc 1 | claude           modo 1: Claude Code local em ClaudeTools
+#   ndc 1 | claude           modo 1: Claude Code local (só abre se a verificação prévia passar)
 #   ndc 2 <tarefa> ...       modo 2: híbrido (corre local.py, copia o resultado)
 #   ndc estado               estado do modelo e tokens poupados
 # Tarefas do modo 2: reescrever "texto" [-p foco] | resumo ficheiro | pergunta ficheiro "pergunta"
@@ -18,10 +18,60 @@ check_local() {
   [[ -x "$LOCAL_PY" ]] || die "local.py não encontrado ou sem permissão de execução: $LOCAL_PY"
 }
 
+NDC_HOME="${NDC_HOME:-$HOME/.cache/nuno-llm}"
+TIMEOUT_S="${NDC_TIMEOUT:-120}"
+
+# corre um comando com limite de tempo (macOS não tem 'timeout' por defeito)
+run_timeout() {
+  local limite=$1; shift
+  "$@" & local pid=$!
+  ( sleep "$limite"; kill "$pid" 2>/dev/null ) & local vigia=$!
+  local rc=0; wait "$pid" 2>/dev/null || rc=$?
+  kill "$vigia" 2>/dev/null; wait "$vigia" 2>/dev/null || true
+  return "$rc"
+}
+
+# O modo 1 só avança se TODAS as verificações passarem; não há opção para as saltar.
+preflight() {
+  local falhas=0
+  ok()    { echo "  [ok]    $*"; }
+  falha() { echo "  [FALHA] $*" >&2; falhas=$((falhas+1)); }
+
+  echo "ndc: verificação prévia do modo 1"
+  if [[ "${NDC_TEST:-}" == "1" ]]; then
+    echo "  [aviso] NDC_TEST=1: plataforma e ficheiros do modelo não verificados (só para testes)"
+  else
+    [[ "$(uname -s)" == "Darwin" && "$(uname -m)" == "arm64" ]] && ok "macOS Apple Silicon" || falha "não é macOS arm64 (MLX não corre aqui)"
+    [[ -d "$NDC_HOME/base-4bit" ]] && ok "modelo base" || falha "falta $NDC_HOME/base-4bit"
+    [[ -s "$NDC_HOME/adapters/adapters.safetensors" ]] && ok "adapter LoRA" || falha "falta $NDC_HOME/adapters/adapters.safetensors"
+    [[ -x "$NDC_HOME/venv/bin/python" ]] && ok "ambiente Python" || falha "falta $NDC_HOME/venv/bin/python"
+  fi
+  command -v claude >/dev/null && claude --version >/dev/null 2>&1 && ok "claude disponível" || falha "'claude' não encontrado ou não arranca"
+  [[ -d "$TOOLS_DIR" ]] && ok "pasta $TOOLS_DIR" || falha "pasta não encontrada: $TOOLS_DIR"
+  [[ -x "$LOCAL_PY" ]] && ok "local.py executável" || falha "local.py ausente ou sem permissão: $LOCAL_PY"
+
+  if [[ $falhas -eq 0 ]]; then
+    if run_timeout "$TIMEOUT_S" "$LOCAL_PY" estado >/dev/null 2>&1; then ok "local.py estado"; else falha "local.py estado falhou ou excedeu ${TIMEOUT_S}s"; fi
+  fi
+  if [[ $falhas -eq 0 ]]; then
+    local tmp; tmp="$(mktemp)"
+    if run_timeout "$TIMEOUT_S" bash -c '"$0" reescrever "Teste de verificação." > "$1" 2>/dev/null' "$LOCAL_PY" "$tmp" && [[ -s "$tmp" ]]; then
+      ok "teste real ao modelo (reescrever devolveu texto)"
+    else
+      falha "o modelo não respondeu a um pedido de teste em ${TIMEOUT_S}s"
+    fi
+    rm -f "$tmp"
+  fi
+
+  if [[ $falhas -ne 0 ]]; then
+    echo "ndc: $falhas verificação(ões) falharam. O Claude Code NÃO foi aberto." >&2
+    return 1
+  fi
+  echo "ndc: todas as verificações passaram."
+}
+
 modo1() {
-  command -v claude >/dev/null || die "comando 'claude' não encontrado (Claude Code não instalado neste Mac)."
-  [[ -d "$TOOLS_DIR" ]] || die "pasta não encontrada: $TOOLS_DIR"
-  check_local
+  preflight || exit 1
   echo "ndc: a abrir o Claude Code em $TOOLS_DIR (delega primeiro ao ndc-aimodel)."
   cd "$TOOLS_DIR"
   exec claude "$@"
