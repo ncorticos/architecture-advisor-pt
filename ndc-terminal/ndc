@@ -4,6 +4,7 @@
 #   ndc 1 | claude           modo 1: Claude Code local (só abre se a verificação prévia passar)
 #   ndc 2 <tarefa> ...       modo 2: híbrido (corre local.py, copia o resultado)
 #   ndc estado               estado do modelo e tokens poupados
+#   ndc aprender reescrever "entrada" "saída confirmada" [-p foco]   grava exemplo confirmado
 # Tarefas do modo 2: reescrever "texto" [-p foco] | resumo ficheiro | pergunta ficheiro "pergunta"
 set -euo pipefail
 
@@ -77,17 +78,69 @@ modo1() {
   exec claude "$@"
 }
 
+# Nível 1 de aprendizagem: grava um exemplo confirmado pelo Nuno (sem retreino).
+# Só avança com confirmação explícita e sem dados sensíveis.
+aprender() {
+  [[ $# -ge 3 ]] || die "uso: ndc aprender reescrever \"entrada\" \"saída confirmada\" [-p foco]"
+  local tarefa=$1 entrada=$2 saida=$3; shift 3
+  [[ "$tarefa" == "reescrever" ]] || die "só 'reescrever' é suportado em 'aprender' (recebido: $tarefa)"
+  [[ -n "${entrada// /}" && -n "${saida// /}" ]] || die "entrada e saída não podem ser vazias"
+  [[ "$entrada" != "$saida" ]] || die "entrada e saída são iguais; não há nada a aprender"
+  check_local
+  command -v python3 >/dev/null || die "python3 não encontrado"
+
+  # números têm de se manter entre entrada e saída (o modelo nunca serve para calcular)
+  python3 -I - "$entrada" "$saida" <<'PY' || die "os números diferem entre entrada e saída; confirme antes de gravar"
+import re, sys
+nums = lambda t: sorted(re.findall(r"\d+(?:[.,]\d+)?", t))
+sys.exit(0 if nums(sys.argv[1]) == nums(sys.argv[2]) else 1)
+PY
+
+  # duplicado: qualquer valor de texto igual à entrada, seja qual for o esquema do JSONL
+  local base; base="$(dirname "$LOCAL_PY")/data/local_exemplos.jsonl"
+  if [[ -f "$base" ]]; then
+    python3 -I - "$base" "$entrada" <<'PY' || die "já existe um exemplo com esta entrada em $base"
+import json, sys
+def textos(o):
+    if isinstance(o, str): yield o
+    elif isinstance(o, dict):
+        for v in o.values(): yield from textos(v)
+    elif isinstance(o, list):
+        for v in o: yield from textos(v)
+alvo = sys.argv[2].strip()
+for linha in open(sys.argv[1], encoding="utf-8"):
+    try: o = json.loads(linha)
+    except ValueError: continue
+    if any(t.strip() == alvo for t in textos(o)): sys.exit(1)
+sys.exit(0)
+PY
+  fi
+
+  if [[ "${NDC_TEST:-}" != "1" && ! -t 0 ]]; then
+    die "'aprender' exige um terminal interativo para as confirmações"
+  fi
+  echo "Entrada : $entrada"; echo "Saída   : $saida"
+  local r
+  read -r -p "O texto de saída é o aprovado por si? [s/N] " r
+  [[ "$r" == "s" || "$r" == "S" ]] || die "não confirmado; nada foi gravado"
+  read -r -p "Contém dados pessoais, de clientes ou confidenciais? [s/N] (escreva n para confirmar que não) " r
+  [[ "$r" == "n" || "$r" == "N" ]] || die "dados sensíveis não excluídos; nada foi gravado"
+
+  "$LOCAL_PY" aprender reescrever "$entrada" "$saida" "$@" || die "local.py aprender falhou; nada foi confirmado"
+  echo "ndc: exemplo gravado. Entra nos 2 exemplos mais parecidos de cada 'reescrever'."
+}
+
 modo2() {
-  [[ $# -ge 1 ]] || die "uso: ndc 2 reescrever|resumo|pergunta|estado|aprender ..."
+  [[ $# -ge 1 ]] || die "uso: ndc 2 reescrever|resumo|pergunta|estado ..."
   check_local
   case "$1" in
-    reescrever|resumo|pergunta|estado|aprender) ;;
+    reescrever|resumo|pergunta|estado) ;;
     *) die "tarefa desconhecida: $1" ;;
   esac
   mkdir -p "$OUT_DIR"
   local ficheiro="$OUT_DIR/$(date +%Y%m%d-%H%M%S)-$1.txt"
   "$LOCAL_PY" "$@" | tee "$ficheiro"
-  if [[ "$1" != "estado" && "$1" != "aprender" ]]; then
+  if [[ "$1" != "estado" ]]; then
     if command -v "$CLIP" >/dev/null 2>&1; then
       "$CLIP" < "$ficheiro"
       echo "--- copiado para a área de transferência; também em: $ficheiro" >&2
@@ -130,6 +183,7 @@ case "${1:-}" in
   1|claude) shift; modo1 "$@" ;;
   2|hibrido|híbrido) shift; modo2 "$@" ;;
   estado) modo2 estado ;;
-  -h|--help|help) sed -n '2,7p' "$0" ;;
+  aprender) shift; aprender "$@" ;;
+  -h|--help|help) sed -n '2,8p' "$0" ;;
   *) modo2 "$@" ;;
 esac
