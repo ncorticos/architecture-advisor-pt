@@ -2,10 +2,11 @@
 # ndc: terminal para o ndc-aimodel (modelo local MLX). Correr no Mac.
 #   ndc                      menu
 #   ndc 1 | claude           modo 1: Claude Code local (só abre se a verificação prévia passar)
-#   ndc 2 <tarefa> ...       modo 2: híbrido (corre local.py, copia o resultado)
+#   ndc 2 <tarefa> [--app whatsapp] ...       modo 2: híbrido (corre local.py, copia o resultado)
 #   ndc estado               estado do modelo e tokens poupados
 #   ndc retreinar [--treinar]  retreino incremental (por omissão só prepara)
 #   ndc aprender reescrever "entrada" "saída confirmada" [-p foco]   grava exemplo confirmado
+# --app aplica um registo (whatsapp = informal; mail, slack, word...). Perfis em ~/.config/ndc/registos.conf
 # Tarefas do modo 2: reescrever "texto" [-p foco] | resumo ficheiro | pergunta ficheiro "pergunta"
 set -euo pipefail
 
@@ -79,11 +80,54 @@ modo1() {
   exec claude "$@"
 }
 
+# Perfis de registo por aplicação. Editáveis em ~/.config/ndc/registos.conf (linhas "app|foco").
+registo_foco() {
+  local app cfg linha
+  app="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+  cfg="${NDC_REGISTOS:-$HOME/.config/ndc/registos.conf}"
+  if [[ -f "$cfg" ]]; then
+    linha="$(awk -F'|' -v a="$app" 'tolower($1)==a {sub(/^[^|]*\|/, ""); print; exit}' "$cfg")"
+    if [[ -n "$linha" ]]; then printf '%s' "$linha"; return; fi
+  fi
+  case "$app" in
+    whatsapp|telegram|signal|imessage|mensagens|messenger|instagram|discord|sms)
+      printf '%s' "conversa com amigos: registo corrente e informal, frases curtas, tom natural e próximo, sem linguagem académica nem formal; manter o sentido, os números e os nomes" ;;
+    slack|teams)
+      printf '%s' "mensagem de trabalho entre colegas: clara, direta e cordial, sem jargão académico nem fórmulas de carta" ;;
+    mail|outlook|gmail)
+      printf '%s' "email profissional: cordial, claro e objetivo, sem excesso de formalidade" ;;
+    word|pages|overleaf|latex)
+      printf '%s' "texto académico: registo formal e objetivo, sem juízos de valor nem emoção" ;;
+    *) return 0 ;;
+  esac
+}
+
+# Lê --app e -p dos argumentos e devolve em ARGV_NOVO os restantes + um único -p combinado.
+preparar_args() {
+  ARGV_NOVO=(); local app="" foco_user="" f="" foco=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --app) [[ $# -ge 2 ]] || die "--app precisa de um nome (ex.: --app whatsapp)"; app="$2"; shift 2 ;;
+      -p)    [[ $# -ge 2 ]] || die "-p precisa de um texto"; foco_user="$2"; shift 2 ;;
+      *)     ARGV_NOVO+=("$1"); shift ;;
+    esac
+  done
+  if [[ -n "$app" ]]; then
+    f="$(registo_foco "$app")"
+    [[ -n "$f" ]] || die "sem perfil de registo para '$app'. Acrescente uma linha 'app|foco' a ${NDC_REGISTOS:-$HOME/.config/ndc/registos.conf}"
+  fi
+  foco="$f"
+  if [[ -n "$foco_user" ]]; then foco="${foco:+$foco; }$foco_user"; fi
+  if [[ -n "$foco" ]]; then ARGV_NOVO+=(-p "$foco"); fi
+  return 0
+}
+
 # Nível 1 de aprendizagem: grava um exemplo confirmado pelo Nuno (sem retreino).
 # Só avança com confirmação explícita e sem dados sensíveis.
 aprender() {
   [[ $# -ge 3 ]] || die "uso: ndc aprender reescrever \"entrada\" \"saída confirmada\" [-p foco]"
   local tarefa=$1 entrada=$2 saida=$3; shift 3
+  preparar_args "$@"; set -- ${ARGV_NOVO[@]+"${ARGV_NOVO[@]}"}
   [[ "$tarefa" == "reescrever" ]] || die "só 'reescrever' é suportado em 'aprender' (recebido: $tarefa)"
   [[ -n "${entrada// /}" && -n "${saida// /}" ]] || die "entrada e saída não podem ser vazias"
   [[ "$entrada" != "$saida" ]] || die "entrada e saída são iguais; não há nada a aprender"
@@ -138,6 +182,11 @@ modo2() {
     reescrever|resumo|pergunta|estado) ;;
     *) die "tarefa desconhecida: $1" ;;
   esac
+  if [[ "$1" == "reescrever" || "$1" == "resumo" ]]; then
+    local tarefa=$1; shift
+    preparar_args "$@"
+    set -- "$tarefa" ${ARGV_NOVO[@]+"${ARGV_NOVO[@]}"}
+  fi
   mkdir -p "$OUT_DIR"
   local ficheiro="$OUT_DIR/$(date +%Y%m%d-%H%M%S)-$1.txt"
   "$LOCAL_PY" "$@" | tee "$ficheiro"
@@ -189,6 +238,6 @@ case "${1:-}" in
     R="${NDC_RETREINO_DIR:-$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/retreino}"
     [[ -f "$R/retreinar.py" ]] || die "pasta retreino não encontrada: $R (defina NDC_RETREINO_DIR)"
     exec python3 "$R/retreinar.py" "$@" ;;
-  -h|--help|help) sed -n '2,9p' "$0" ;;
+  -h|--help|help) sed -n '2,11p' "$0" ;;
   *) modo2 "$@" ;;
 esac
